@@ -1,0 +1,35 @@
+# Development overrides: Django runserver with code reload + Vite dev server with HMR.
+#
+#   docker compose -f docker-compose.yml -f docker-compose.dev.yml up --build
+#
+# Frontend (HMR):  http://localhost:${FRONTEND_DEV_PORT:-5173}
+# Vite proxies /api, /admin and /static to the `web` container.
+services:
+  web:
+    command: python manage.py runserver 0.0.0.0:8000
+    environment:
+      DJANGO_DEBUG: "True"
+    volumes:
+      - ./backend:/app
+      - static_data:/app/staticfiles
+      - media_data:/app/media
+    ports:
+      - "127.0.0.1:${DJANGO_DEV_PORT:-8000}:8000"
+
+  frontend:
+    image: node:22-alpine
+    working_dir: /frontend
+    command: sh -c "npm ci && npm run dev"
+    environment:
+      VITE_BACKEND_URL: http://web:8000
+    volumes:
+      - ./frontend:/frontend
+      - frontend_node_modules:/frontend/node_modules
+    ports:
+      - "127.0.0.1:${FRONTEND_DEV_PORT:-5173}:5173"
+    depends_on:
+      web:
+        condition: service_healthy
+
+volumes:
+  frontend_node_modules:
