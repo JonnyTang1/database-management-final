@@ -1,0 +1,88 @@
+/**
+ * Thin fetch wrapper for the Django REST API.
+ *
+ * The SPA and API share one origin (nginx in production, the Vite proxy in
+ * development), so requests use relative `/api/...` paths and Django's
+ * session cookie. Unsafe methods send the CSRF token from the `csrftoken`
+ * cookie; call `ensureCsrf()` once before the first such request.
+ */
+
+export class ApiError extends Error {
+  constructor(
+    public status: number,
+    public data: unknown,
+  ) {
+    super(`API request failed with status ${status}`);
+  }
+}
+
+const SAFE_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
+
+function getCookie(name: string): string | undefined {
+  return document.cookie
+    .split("; ")
+    .find((row) => row.startsWith(`${name}=`))
+    ?.split("=")[1];
+}
+
+export async function apiFetch<T>(path: string, init: RequestInit = {}): Promise<T> {
+  const method = (init.method ?? "GET").toUpperCase();
+  const headers = new Headers(init.headers);
+  headers.set("Accept", "application/json");
+  if (init.body && !(init.body instanceof FormData) && !headers.has("Content-Type")) {
+    headers.set("Content-Type", "application/json");
+  }
+  if (!SAFE_METHODS.has(method)) {
+    const token = getCookie("csrftoken");
+    if (token) headers.set("X-CSRFToken", decodeURIComponent(token));
+  }
+
+  const res = await fetch(`/api${path}`, {
+    ...init,
+    method,
+    headers,
+    credentials: "same-origin",
+  });
+
+  const isJson = res.headers.get("Content-Type")?.includes("application/json");
+  const data = isJson ? await res.json() : await res.text();
+  if (!res.ok) throw new ApiError(res.status, data);
+  return data as T;
+}
+
+export const api = {
+  get: <T>(path: string) => apiFetch<T>(path),
+  post: <T>(path: string, body?: unknown) =>
+    apiFetch<T>(path, { method: "POST", body: body === undefined ? undefined : JSON.stringify(body) }),
+  put: <T>(path: string, body?: unknown) =>
+    apiFetch<T>(path, { method: "PUT", body: JSON.stringify(body) }),
+  patch: <T>(path: string, body?: unknown) =>
+    apiFetch<T>(path, { method: "PATCH", body: JSON.stringify(body) }),
+  delete: <T>(path: string) => apiFetch<T>(path, { method: "DELETE" }),
+};
+
+export function ensureCsrf(): Promise<unknown> {
+  return api.get("/csrf/");
+}
+
+export interface HealthResponse {
+  status: "ok" | "error";
+  database: boolean;
+}
+
+export const getHealth = () => api.get<HealthResponse>("/health/");
+
+/** 將 API 錯誤轉成可顯示的訊息（DRF 的 detail 或欄位錯誤）。 */
+export function errorMessage(err: unknown): string {
+  if (err instanceof ApiError) {
+    const data = err.data;
+    if (data && typeof data === "object") {
+      const d = data as Record<string, unknown>;
+      if (typeof d.detail === "string") return d.detail;
+      const parts = Object.entries(d).map(([k, v]) => `${k}: ${Array.isArray(v) ? v.join("、") : String(v)}`);
+      if (parts.length) return parts.join("；");
+    }
+    return `HTTP ${err.status}`;
+  }
+  return err instanceof Error ? err.message : "未知錯誤";
+}

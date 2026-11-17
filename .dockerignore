@@ -1,0 +1,6 @@
+# Build context for nginx/Dockerfile is the repo root — keep it small
+.git
+.env
+backend
+**/node_modules
+**/dist
