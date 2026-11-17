@@ -14,9 +14,6 @@ interface NavItem {
 
 const NAV_ITEMS: NavItem[] = [
   { label: "首頁", to: "/", access: "public", end: true },
-  { label: "總覽", to: "/trees", access: "user", end: true },
-  { label: "路樹清冊", to: "/trees/list", access: "user" },
-  { label: "維護工單", to: "/trees/tasks", access: "user" },
   { label: "管理後台", to: "/admin/", access: "staff", external: true },
 ];
 

@@ -60,7 +60,7 @@ export function hasAccess(user: User | null, access: Access): boolean {
 }
 
 /** 只允許站內相對路徑，避免 open redirect。 */
-export function safeNext(next: string | null, fallback = "/trees"): string {
+export function safeNext(next: string | null, fallback = "/"): string {
   return next && next.startsWith("/") && !next.startsWith("//") ? next : fallback;
 }
 

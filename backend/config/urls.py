@@ -13,6 +13,5 @@ urlpatterns = [
     path("admin/login/", admin_login_redirect, name="admin-login-redirect"),
     path("admin/logout/", LogoutView.as_view(next_page="/login"), name="admin-logout"),
     path("admin/", admin.site.urls),
-    path("api/trees/", include("trees.urls")),
     path("api/", include("core.urls")),
 ]

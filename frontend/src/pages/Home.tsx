@@ -28,9 +28,6 @@ export default function Home() {
   return (
     <section>
       <h1>路樹維護系統</h1>
-      <p className="summary muted">
-        管理行政區路段上的路樹清冊、巡查紀錄與維護工單（修剪、病蟲害防治、扶正、移除、補植）。
-      </p>
       <h2>系統狀態</h2>
       <div className="card">
         <div className="row">

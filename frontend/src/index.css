@@ -673,25 +673,6 @@ details.card summary {
   border-radius: 0;
 }
 
-.section {
-  margin-bottom: 24px;
-}
-
-.status-normal {
-  color: var(--ok);
-  border-color: var(--ok);
-}
-
-.status-attention {
-  color: var(--warn);
-  border-color: var(--warn);
-}
-
-.status-danger {
-  color: var(--error);
-  border-color: var(--error);
-}
-
 .card.wide {
   max-width: none;
   margin-bottom: 16px;
