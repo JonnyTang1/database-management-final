@@ -1,0 +1,432 @@
+\subsection{Data Dictionary}\label{sec:dictionary}
+
+{\footnotesize
+\setlength{\tabcolsep}{3pt}
+\renewcommand{\arraystretch}{0.95}
+\setlength{\LTpre}{3pt}\setlength{\LTpost}{3pt}
+
+本系統的資料表共有圖~\ref{fig:schema} 所示的 18 個，各個資料表的欄位相關資訊依序呈現在表~\ref{tab:users} 到表~\ref{tab:wish}。
+
+\noindent\textbf{\texttt{USERS}（使用者）：}系統所有使用者，包含一般使用者（認養人、回報人）、維護人員與管理員；作為 Django 的自訂使用者模型。
+\begin{longtable}{P{3.3cm} P{2.5cm} P{1.2cm} P{0.8cm} P{8.6cm}}
+\toprule
+屬性名稱 & 資料型態 & 鍵 & NULL & 說明 \\
+\midrule
+\endfirsthead
+\toprule
+屬性名稱 & 資料型態 & 鍵 & NULL & 說明 \\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+\endlastfoot
+\texttt{user\_id} & \texttt{INT} & PK & N & 使用者編號，自動遞增 \\
+\texttt{name} & \texttt{VARCHAR(50)} &  & N & 姓名 \\
+\texttt{email} & \texttt{VARCHAR(100)} &  & N & 電子郵件，作為登入帳號，不可重複 \\
+\texttt{password} & \texttt{VARCHAR(128)} &  & N & 登入密碼的雜湊值（不儲存明碼） \\
+\texttt{last\_login} & \texttt{DATETIME} &  & Y & 最後登入時間；從未登入時為 NULL \\
+\texttt{role} & \texttt{VARCHAR(10)} &  & N & 角色：general／worker／admin，預設 general；admin 可進入管理後台並擁有全部權限 \\
+\texttt{account\_status} & \texttt{VARCHAR(10)} &  & N & 帳號狀態：active／disabled，預設 active；disabled 時無法登入 \\
+\bottomrule
+\caption{資料表 \texttt{USERS} 的欄位資訊}\label{tab:users}\\
+\end{longtable}
+
+\noindent\textbf{\texttt{WORKER}（維護人員）：}維護人員的補充資料與服務範圍設定方式；為 \texttt{USERS} 的子類別。
+\begin{longtable}{P{3.3cm} P{2.5cm} P{1.2cm} P{0.8cm} P{8.6cm}}
+\toprule
+屬性名稱 & 資料型態 & 鍵 & NULL & 說明 \\
+\midrule
+\endfirsthead
+\toprule
+屬性名稱 & 資料型態 & 鍵 & NULL & 說明 \\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+\endlastfoot
+\texttt{user\_id} & \texttt{INT} & PK, FK & N & 維護人員編號，參照 USERS\allowbreak(user\_\allowbreak id) \\
+\texttt{employment\_type} & \texttt{VARCHAR(12)} &  & N & 聘用類型：staff（正式）／contracted（額外聘請） \\
+\texttt{area\_source} & \texttt{VARCHAR(5)} &  & N & 服務範圍來源：self（自行設定）／admin（管理員指定），預設 self；為 admin 時鎖定自行修改 \\
+\texttt{area\_set\_by} & \texttt{INT} & FK & Y & 指定範圍的管理員，參照 USERS\allowbreak(user\_\allowbreak id)；area\_\allowbreak source = self 時須為 NULL \\
+\texttt{area\_set\_at} & \texttt{DATETIME} &  & Y & 服務範圍最後設定時間 \\
+\bottomrule
+\caption{資料表 \texttt{WORKER} 的欄位資訊}\label{tab:worker}\\
+\end{longtable}
+
+\noindent\textbf{\texttt{WORKER\_AREA}（維護範圍）：}維護人員目前可服務的郵遞區號（多值屬性獨立成表）。
+\begin{longtable}{P{3.3cm} P{2.5cm} P{1.2cm} P{0.8cm} P{8.6cm}}
+\toprule
+屬性名稱 & 資料型態 & 鍵 & NULL & 說明 \\
+\midrule
+\endfirsthead
+\toprule
+屬性名稱 & 資料型態 & 鍵 & NULL & 說明 \\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+\endlastfoot
+\texttt{user\_id} & \texttt{INT} & PK, FK & N & 維護人員編號，參照 WORKER\allowbreak(user\_\allowbreak id) \\
+\texttt{zipcode} & \texttt{CHAR(5)} & PK, FK & N & 可服務的郵遞區號，參照 ZIPCODE\allowbreak(zipcode) \\
+\bottomrule
+\caption{資料表 \texttt{WORKER\_AREA} 的欄位資訊}\label{tab:workerarea}\\
+\end{longtable}
+
+\noindent\textbf{\texttt{ZIPCODE}（郵遞區號）：}郵遞區號與行政區對照；由 \texttt{TREES} 拆出以消除 zipcode $\to$ borough 遞移相依。
+\begin{longtable}{P{3.3cm} P{2.5cm} P{1.2cm} P{0.8cm} P{8.6cm}}
+\toprule
+屬性名稱 & 資料型態 & 鍵 & NULL & 說明 \\
+\midrule
+\endfirsthead
+\toprule
+屬性名稱 & 資料型態 & 鍵 & NULL & 說明 \\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+\endlastfoot
+\texttt{zipcode} & \texttt{CHAR(5)} & PK & N & 郵遞區號 \\
+\texttt{borough} & \texttt{VARCHAR(20)} &  & N & 所屬行政區，如 Manhattan、Brooklyn \\
+\bottomrule
+\caption{資料表 \texttt{ZIPCODE} 的欄位資訊}\label{tab:zipcode}\\
+\end{longtable}
+
+\noindent\textbf{\texttt{SPECIES\_TRAIT}（樹種特性）：}各樹種的生長特性，供選址與許願種植參考。
+\begin{longtable}{P{3.3cm} P{2.5cm} P{1.2cm} P{0.8cm} P{8.6cm}}
+\toprule
+屬性名稱 & 資料型態 & 鍵 & NULL & 說明 \\
+\midrule
+\endfirsthead
+\toprule
+屬性名稱 & 資料型態 & 鍵 & NULL & 說明 \\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+\endlastfoot
+\texttt{spc\_common} & \texttt{VARCHAR(60)} & PK & N & 樹種常用名稱 \\
+\texttt{mature\_height} & \texttt{DECIMAL(5,1)} &  & Y & 成樹高度（公尺） \\
+\texttt{root\_aggressiveness} & \texttt{VARCHAR(10)} &  & Y & 根系侵略性：low／medium／high \\
+\texttt{near\_wire\_ok} & \texttt{BOOLEAN} &  & N & 是否適合種植於電線下方，預設 FALSE \\
+\bottomrule
+\caption{資料表 \texttt{SPECIES\_TRAIT} 的欄位資訊}\label{tab:species}\\
+\end{longtable}
+
+\noindent\textbf{\texttt{TREES}（路樹）：}每棵路樹的基本資料、健康狀態與認養開放狀態；採軟刪除。
+\begin{longtable}{P{3.3cm} P{2.5cm} P{1.2cm} P{0.8cm} P{8.6cm}}
+\toprule
+屬性名稱 & 資料型態 & 鍵 & NULL & 說明 \\
+\midrule
+\endfirsthead
+\toprule
+屬性名稱 & 資料型態 & 鍵 & NULL & 說明 \\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+\endlastfoot
+\texttt{tree\_id} & \texttt{INT} & PK & N & 路樹編號，沿用原始資料集的編號（不自動遞增） \\
+\texttt{spc\_common} & \texttt{VARCHAR(60)} & FK & Y & 樹種，參照 SPECIES\_\allowbreak TRAIT\allowbreak(spc\_\allowbreak common) \\
+\texttt{zipcode} & \texttt{CHAR(5)} & FK & N & 所在郵遞區號，參照 ZIPCODE\allowbreak(zipcode) \\
+\texttt{address} & \texttt{VARCHAR(150)} &  & N & 所在地址 \\
+\texttt{latitude} & \texttt{DECIMAL(9,6)} &  & N & 緯度 \\
+\texttt{longitude} & \texttt{DECIMAL(9,6)} &  & N & 經度 \\
+\texttt{status} & \texttt{VARCHAR(10)} &  & N & 樹木狀態：Alive／Stump／Dead，預設 Alive \\
+\texttt{health} & \texttt{VARCHAR(10)} &  & Y & 健康程度：Good／Fair／Poor \\
+\texttt{root\_stone} & \texttt{BOOLEAN} &  & N & 根部是否受鋪面或石塊限制，預設 FALSE \\
+\texttt{trunk\_wire} & \texttt{BOOLEAN} &  & N & 樹幹是否受電線或繩索纏繞，預設 FALSE \\
+\texttt{brch\_light} & \texttt{BOOLEAN} &  & N & 枝條是否碰觸路燈，預設 FALSE \\
+\texttt{brch\_shoe} & \texttt{BOOLEAN} &  & N & 枝條是否纏有鞋子等異物，預設 FALSE \\
+\texttt{adoption\_open} & \texttt{BOOLEAN} &  & N & 是否開放認養，預設 TRUE \\
+\texttt{is\_active} & \texttt{BOOLEAN} &  & N & 是否仍在使用，預設 TRUE；FALSE 表示已移除（軟刪除） \\
+\texttt{removed\_at} & \texttt{DATETIME} &  & Y & 標示為停用的時間 \\
+\bottomrule
+\caption{資料表 \texttt{TREES} 的欄位資訊}\label{tab:trees}\\
+\end{longtable}
+
+\noindent\textbf{\texttt{ISSUE\_TICKET}（問題案件）：}使用者回報或管理員建立的定期維護案件；每筆案件對應一棵路樹。
+\begin{longtable}{P{3.3cm} P{2.5cm} P{1.2cm} P{0.8cm} P{8.6cm}}
+\toprule
+屬性名稱 & 資料型態 & 鍵 & NULL & 說明 \\
+\midrule
+\endfirsthead
+\toprule
+屬性名稱 & 資料型態 & 鍵 & NULL & 說明 \\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+\endlastfoot
+\texttt{ticket\_id} & \texttt{INT} & PK & N & 案件編號，自動遞增 \\
+\texttt{tree\_id} & \texttt{INT} & FK & N & 對應路樹，參照 TREES\allowbreak(tree\_\allowbreak id) \\
+\texttt{ticket\_type} & \texttt{VARCHAR(10)} &  & N & 案件類型：report（一般回報）／scheduled（定期維護），預設 report \\
+\texttt{issue\_type} & \texttt{VARCHAR(30)} &  & N & 問題類型，如枝條斷裂、病蟲害 \\
+\texttt{description} & \texttt{TEXT} &  & Y & 問題概述 \\
+\texttt{reporter\_id} & \texttt{INT} & FK & Y & 回報人，參照 USERS\allowbreak(user\_\allowbreak id)；NULL 表示匿名回報或定期維護 \\
+\texttt{created\_at} & \texttt{DATETIME} &  & N & 提出時間 \\
+\texttt{accepted\_by} & \texttt{INT} & FK & Y & 受理管理員，參照 USERS\allowbreak(user\_\allowbreak id) \\
+\texttt{accepted\_at} & \texttt{DATETIME} &  & Y & 受理時間 \\
+\texttt{status} & \texttt{VARCHAR(12)} &  & N & 處理狀態：submitted／accepted／rejected，預設 submitted \\
+\texttt{resolved\_at} & \texttt{DATETIME} &  & Y & 管理員確認完成時間 \\
+\bottomrule
+\caption{資料表 \texttt{ISSUE\_TICKET} 的欄位資訊}\label{tab:ticket}\\
+\end{longtable}
+
+\noindent\textbf{\texttt{TICKET\_PHOTO}（案件照片）：}回報時上傳的圖片（多值屬性獨立成表）。
+\begin{longtable}{P{3.3cm} P{2.5cm} P{1.2cm} P{0.8cm} P{8.6cm}}
+\toprule
+屬性名稱 & 資料型態 & 鍵 & NULL & 說明 \\
+\midrule
+\endfirsthead
+\toprule
+屬性名稱 & 資料型態 & 鍵 & NULL & 說明 \\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+\endlastfoot
+\texttt{ticket\_id} & \texttt{INT} & PK, FK & N & 案件編號，參照 ISSUE\_\allowbreak TICKET\allowbreak(ticket\_\allowbreak id) \\
+\texttt{photo\_url} & \texttt{VARCHAR(255)} & PK & N & 圖片儲存路徑 \\
+\bottomrule
+\caption{資料表 \texttt{TICKET\_PHOTO} 的欄位資訊}\label{tab:ticketphoto}\\
+\end{longtable}
+
+\noindent\textbf{\texttt{ASSIGNMENT}（案件分派）：}管理員對案件指定處理人員與期限的紀錄；一案件可多次分派。
+\begin{longtable}{P{3.3cm} P{2.5cm} P{1.2cm} P{0.8cm} P{8.6cm}}
+\toprule
+屬性名稱 & 資料型態 & 鍵 & NULL & 說明 \\
+\midrule
+\endfirsthead
+\toprule
+屬性名稱 & 資料型態 & 鍵 & NULL & 說明 \\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+\endlastfoot
+\texttt{assignment\_id} & \texttt{INT} & PK & N & 分派編號，自動遞增 \\
+\texttt{ticket\_id} & \texttt{INT} & FK & N & 案件編號，參照 ISSUE\_\allowbreak TICKET\allowbreak(ticket\_\allowbreak id) \\
+\texttt{assignee\_id} & \texttt{INT} & FK & N & 處理人員（認養人或維護人員），參照 USERS\allowbreak(user\_\allowbreak id) \\
+\texttt{assigned\_by} & \texttt{INT} & FK & N & 分派的管理員，參照 USERS\allowbreak(user\_\allowbreak id) \\
+\texttt{assigned\_at} & \texttt{DATETIME} &  & N & 分派時間 \\
+\texttt{due\_date} & \texttt{DATE} &  & N & 指定完成期限 \\
+\bottomrule
+\caption{資料表 \texttt{ASSIGNMENT} 的欄位資訊}\label{tab:assignment}\\
+\end{longtable}
+
+\noindent\textbf{\texttt{MAINT\_RESULT}（維護結果）：}處理人員上傳的維護結果與管理員檢查紀錄；可因補件而有多筆。
+\begin{longtable}{P{3.3cm} P{2.5cm} P{1.2cm} P{0.8cm} P{8.6cm}}
+\toprule
+屬性名稱 & 資料型態 & 鍵 & NULL & 說明 \\
+\midrule
+\endfirsthead
+\toprule
+屬性名稱 & 資料型態 & 鍵 & NULL & 說明 \\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+\endlastfoot
+\texttt{result\_id} & \texttt{INT} & PK & N & 結果編號，自動遞增 \\
+\texttt{assignment\_id} & \texttt{INT} & FK & N & 對應分派，參照 ASSIGNMENT\allowbreak(assignment\_\allowbreak id) \\
+\texttt{work\_date} & \texttt{DATE} &  & N & 維護日期 \\
+\texttt{content} & \texttt{TEXT} &  & N & 處理內容 \\
+\texttt{note} & \texttt{TEXT} &  & Y & 備註 \\
+\texttt{submitted\_at} & \texttt{DATETIME} &  & N & 上傳時間 \\
+\texttt{reviewed\_at} & \texttt{DATETIME} &  & Y & 審核時間；status = pending（尚未審核）時為 NULL \\
+\texttt{status} & \texttt{VARCHAR(10)} &  & N & 檢查結果：pending／approved／need\_\allowbreak more，預設 pending \\
+\texttt{reviewed\_by} & \texttt{INT} & FK & Y & 檢查的管理員，參照 USERS\allowbreak(user\_\allowbreak id) \\
+\texttt{review\_comment} & \texttt{TEXT} &  & Y & 檢查意見或補件要求 \\
+\bottomrule
+\caption{資料表 \texttt{MAINT\_RESULT} 的欄位資訊}\label{tab:maintresult}\\
+\end{longtable}
+
+\noindent\textbf{\texttt{RESULT\_PHOTO}（結果照片）：}維護完成後上傳的圖片。
+\begin{longtable}{P{3.3cm} P{2.5cm} P{1.2cm} P{0.8cm} P{8.6cm}}
+\toprule
+屬性名稱 & 資料型態 & 鍵 & NULL & 說明 \\
+\midrule
+\endfirsthead
+\toprule
+屬性名稱 & 資料型態 & 鍵 & NULL & 說明 \\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+\endlastfoot
+\texttt{result\_id} & \texttt{INT} & PK, FK & N & 結果編號，參照 MAINT\_\allowbreak RESULT\allowbreak(result\_\allowbreak id) \\
+\texttt{photo\_url} & \texttt{VARCHAR(255)} & PK & N & 圖片儲存路徑 \\
+\bottomrule
+\caption{資料表 \texttt{RESULT\_PHOTO} 的欄位資訊}\label{tab:resultphoto}\\
+\end{longtable}
+
+\noindent\textbf{\texttt{ADOPTION\_APPLICATION}（認養申請）：}使用者對路樹提出的認養申請與管理員審核結果。
+\begin{longtable}{P{3.3cm} P{2.5cm} P{1.2cm} P{0.8cm} P{8.6cm}}
+\toprule
+屬性名稱 & 資料型態 & 鍵 & NULL & 說明 \\
+\midrule
+\endfirsthead
+\toprule
+屬性名稱 & 資料型態 & 鍵 & NULL & 說明 \\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+\endlastfoot
+\texttt{application\_id} & \texttt{INT} & PK & N & 申請編號，自動遞增 \\
+\texttt{user\_id} & \texttt{INT} & FK & N & 申請人，參照 USERS\allowbreak(user\_\allowbreak id) \\
+\texttt{tree\_id} & \texttt{INT} & FK & N & 申請認養的路樹，參照 TREES\allowbreak(tree\_\allowbreak id) \\
+\texttt{applied\_at} & \texttt{DATETIME} &  & N & 申請時間 \\
+\texttt{status} & \texttt{VARCHAR(10)} &  & N & 審核結果：submitted／approved／rejected，預設 submitted \\
+\texttt{reviewed\_by} & \texttt{INT} & FK & Y & 審核的管理員，參照 USERS\allowbreak(user\_\allowbreak id) \\
+\texttt{reviewed\_at} & \texttt{DATETIME} &  & Y & 審核時間 \\
+\texttt{review\_note} & \texttt{TEXT} &  & Y & 審核說明 \\
+\bottomrule
+\caption{資料表 \texttt{ADOPTION\_APPLICATION} 的欄位資訊}\label{tab:application}\\
+\end{longtable}
+
+\noindent\textbf{\texttt{SUSPENSION}（停權紀錄）：}管理員因違規過多而終止認養資格的紀錄；一筆可終止多筆認養。
+\begin{longtable}{P{3.3cm} P{2.5cm} P{1.2cm} P{0.8cm} P{8.6cm}}
+\toprule
+屬性名稱 & 資料型態 & 鍵 & NULL & 說明 \\
+\midrule
+\endfirsthead
+\toprule
+屬性名稱 & 資料型態 & 鍵 & NULL & 說明 \\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+\endlastfoot
+\texttt{suspension\_id} & \texttt{INT} & PK & N & 停權編號，自動遞增 \\
+\texttt{user\_id} & \texttt{INT} & FK & N & 被停權的認養人，參照 USERS\allowbreak(user\_\allowbreak id) \\
+\texttt{reason} & \texttt{TEXT} &  & N & 停權原因 \\
+\texttt{suspended\_by} & \texttt{INT} & FK & N & 執行停權的管理員，參照 USERS\allowbreak(user\_\allowbreak id) \\
+\texttt{suspended\_at} & \texttt{DATETIME} &  & N & 停權時間 \\
+\bottomrule
+\caption{資料表 \texttt{SUSPENSION} 的欄位資訊}\label{tab:suspension}\\
+\end{longtable}
+
+\noindent\textbf{\texttt{ADOPTION}（認養關係）：}核准後成立的認養關係，以對應的申請編號識別。
+\begin{longtable}{P{3.3cm} P{2.5cm} P{1.2cm} P{0.8cm} P{8.6cm}}
+\toprule
+屬性名稱 & 資料型態 & 鍵 & NULL & 說明 \\
+\midrule
+\endfirsthead
+\toprule
+屬性名稱 & 資料型態 & 鍵 & NULL & 說明 \\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+\endlastfoot
+\texttt{application\_id} & \texttt{INT} & PK, FK & N & 對應的核准申請，參照 ADOPTION\_\allowbreak APPLICATION\allowbreak(application\_\allowbreak id) \\
+\texttt{adopted\_at} & \texttt{DATETIME} &  & N & 認養開始時間 \\
+\texttt{released\_at} & \texttt{DATETIME} &  & Y & 認養結束時間；NULL 表示仍在認養中；須與 end\_\allowbreak reason 同時有值或同時為 NULL \\
+\texttt{end\_reason} & \texttt{VARCHAR(20)} &  & Y & 結束原因：voluntary／suspended／tree\_\allowbreak removed \\
+\texttt{suspension\_id} & \texttt{INT} & FK & Y & 因停權而終止時參照 SUSPENSION\allowbreak(suspension\_\allowbreak id)；僅 end\_\allowbreak reason = suspended 時有值，且此時必填 \\
+\bottomrule
+\caption{資料表 \texttt{ADOPTION} 的欄位資訊}\label{tab:adoption}\\
+\end{longtable}
+
+\noindent\textbf{\texttt{CARE\_LOG}（維護日誌）：}認養人定期提交的維護日誌與審核積分。
+\begin{longtable}{P{3.3cm} P{2.5cm} P{1.2cm} P{0.8cm} P{8.6cm}}
+\toprule
+屬性名稱 & 資料型態 & 鍵 & NULL & 說明 \\
+\midrule
+\endfirsthead
+\toprule
+屬性名稱 & 資料型態 & 鍵 & NULL & 說明 \\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+\endlastfoot
+\texttt{log\_id} & \texttt{INT} & PK & N & 日誌編號，自動遞增 \\
+\texttt{application\_id} & \texttt{INT} & FK & N & 對應認養關係，參照 ADOPTION\allowbreak(application\_\allowbreak id) \\
+\texttt{work\_date} & \texttt{DATE} &  & N & 維護日期 \\
+\texttt{content} & \texttt{TEXT} &  & N & 工作內容，如澆水、環境整理 \\
+\texttt{note} & \texttt{TEXT} &  & Y & 備註 \\
+\texttt{submitted\_at} & \texttt{DATETIME} &  & N & 提交時間 \\
+\texttt{status} & \texttt{VARCHAR(10)} &  & N & 審核結果：submitted／approved／rejected，預設 submitted \\
+\texttt{reviewed\_by} & \texttt{INT} & FK & Y & 審核的管理員，參照 USERS\allowbreak(user\_\allowbreak id) \\
+\texttt{reviewed\_at} & \texttt{DATETIME} &  & Y & 審核時間 \\
+\texttt{points\_earned} & \texttt{INT} &  & N & 獲得積分，預設 0，須 $\geq 0$ \\
+\bottomrule
+\caption{資料表 \texttt{CARE\_LOG} 的欄位資訊}\label{tab:carelog}\\
+\end{longtable}
+
+\noindent\textbf{\texttt{LOG\_PHOTO}（日誌照片）：}維護日誌所附圖片。
+\begin{longtable}{P{3.3cm} P{2.5cm} P{1.2cm} P{0.8cm} P{8.6cm}}
+\toprule
+屬性名稱 & 資料型態 & 鍵 & NULL & 說明 \\
+\midrule
+\endfirsthead
+\toprule
+屬性名稱 & 資料型態 & 鍵 & NULL & 說明 \\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+\endlastfoot
+\texttt{log\_id} & \texttt{INT} & PK, FK & N & 日誌編號，參照 CARE\_\allowbreak LOG\allowbreak(log\_\allowbreak id) \\
+\texttt{photo\_url} & \texttt{VARCHAR(255)} & PK & N & 圖片儲存路徑 \\
+\bottomrule
+\caption{資料表 \texttt{LOG\_PHOTO} 的欄位資訊}\label{tab:logphoto}\\
+\end{longtable}
+
+\noindent\textbf{\texttt{VIOLATION}（違規紀錄）：}認養人違規與扣分紀錄。
+\begin{longtable}{P{3.3cm} P{2.5cm} P{1.2cm} P{0.8cm} P{8.6cm}}
+\toprule
+屬性名稱 & 資料型態 & 鍵 & NULL & 說明 \\
+\midrule
+\endfirsthead
+\toprule
+屬性名稱 & 資料型態 & 鍵 & NULL & 說明 \\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+\endlastfoot
+\texttt{violation\_id} & \texttt{INT} & PK & N & 違規編號，自動遞增 \\
+\texttt{application\_id} & \texttt{INT} & FK & N & 違規的認養關係，參照 ADOPTION\allowbreak(application\_\allowbreak id) \\
+\texttt{ticket\_id} & \texttt{INT} & FK & Y & 因疏於維護造成的問題案件，參照 ISSUE\_\allowbreak TICKET\allowbreak(ticket\_\allowbreak id)；未提交日誌時為 NULL \\
+\texttt{reason} & \texttt{TEXT} &  & N & 違規原因 \\
+\texttt{points\_deducted} & \texttt{INT} &  & N & 扣除積分，須 $> 0$ \\
+\texttt{recorded\_by} & \texttt{INT} & FK & N & 記錄的管理員，參照 USERS\allowbreak(user\_\allowbreak id) \\
+\texttt{recorded\_at} & \texttt{DATETIME} &  & N & 記錄時間 \\
+\bottomrule
+\caption{資料表 \texttt{VIOLATION} 的欄位資訊}\label{tab:violation}\\
+\end{longtable}
+
+\noindent\textbf{\texttt{WISH\_REQUEST}（種樹許願）：}使用者提出在指定地點種植某樹種的申請。
+\begin{longtable}{P{3.3cm} P{2.5cm} P{1.2cm} P{0.8cm} P{8.6cm}}
+\toprule
+屬性名稱 & 資料型態 & 鍵 & NULL & 說明 \\
+\midrule
+\endfirsthead
+\toprule
+屬性名稱 & 資料型態 & 鍵 & NULL & 說明 \\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+\endlastfoot
+\texttt{wish\_id} & \texttt{INT} & PK & N & 許願編號，自動遞增 \\
+\texttt{requester\_id} & \texttt{INT} & FK & N & 提出人，參照 USERS\allowbreak(user\_\allowbreak id) \\
+\texttt{wished\_species} & \texttt{VARCHAR(60)} & FK & N & 希望種植的樹種，參照 SPECIES\_\allowbreak TRAIT\allowbreak(spc\_\allowbreak common) \\
+\texttt{worker\_id} & \texttt{INT} & FK & Y & 負責種植的維護人員，參照 USERS\allowbreak(user\_\allowbreak id) \\
+\texttt{new\_tree\_id} & \texttt{INT} & FK & Y & 種植後新增的路樹，參照 TREES\allowbreak(tree\_\allowbreak id)，不可重複；僅 status = planted 時有值 \\
+\texttt{address} & \texttt{VARCHAR(150)} &  & N & 希望種植地址 \\
+\texttt{lat} & \texttt{DECIMAL(9,6)} &  & N & 緯度 \\
+\texttt{lng} & \texttt{DECIMAL(9,6)} &  & N & 經度 \\
+\texttt{reviewed\_by} & \texttt{INT} & FK & Y & 審核的管理員，參照 USERS\allowbreak(user\_\allowbreak id) \\
+\texttt{reviewed\_at} & \texttt{DATETIME} &  & Y & 審核時間 \\
+\texttt{status} & \texttt{VARCHAR(10)} &  & N & 處理狀態：submitted／approved／planted／rejected，預設 submitted \\
+\texttt{created\_at} & \texttt{DATETIME} &  & N & 提出時間 \\
+\bottomrule
+\caption{資料表 \texttt{WISH\_REQUEST} 的欄位資訊}\label{tab:wish}\\
+\end{longtable}
+}% end footnotesize group
+
+% ------------------------------------------------------------
