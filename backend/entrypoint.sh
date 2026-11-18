@@ -29,7 +29,8 @@ if [ "${RUN_STARTUP_TASKS:-1}" = "1" ]; then
     python manage.py migrate --noinput
     python manage.py collectstatic --noinput
 
-    if [ -n "$DJANGO_SUPERUSER_USERNAME" ] && [ -n "$DJANGO_SUPERUSER_PASSWORD" ] && [ -n "$DJANGO_SUPERUSER_EMAIL" ]; then
+    # 使用者以 email 登入（USERNAME_FIELD = email），另需姓名 DJANGO_SUPERUSER_NAME
+    if [ -n "$DJANGO_SUPERUSER_EMAIL" ] && [ -n "$DJANGO_SUPERUSER_PASSWORD" ] && [ -n "$DJANGO_SUPERUSER_NAME" ]; then
         python manage.py createsuperuser --noinput 2>/dev/null \
             && echo "Superuser created." \
             || echo "Superuser already exists, skipped."

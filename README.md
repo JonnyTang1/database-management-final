@@ -4,7 +4,7 @@
 架構沿用 [investment-system](https://github.com/JonnyTang1/investment-system) 與
 [bitfinex-margin-funding-bot](https://github.com/JonnyTang1/bitfinex-margin-funding-bot)。
 
-目前只包含共用骨架（登入、健康檢查、版面），業務資料表與頁面待後續加入。
+目前包含共用骨架（登入、健康檢查、版面）與資料字典中的 18 個資料表（Django models + migrations + 管理後台），業務 API 與頁面待後續加入。
 
 ## 架構
 
@@ -28,7 +28,7 @@ Client ──► nginx :80 ─┼─ /api/ /admin/ → web (Django + DRF + Gunic
 cp .env.example .env
 ```
 
-至少修改 `POSTGRES_PASSWORD`、`DJANGO_SECRET_KEY`，並填入 `DJANGO_SUPERUSER_*` 以自動建立管理員帳號。
+至少修改 `POSTGRES_PASSWORD`、`DJANGO_SECRET_KEY`，並填入 `DJANGO_SUPERUSER_EMAIL`、`DJANGO_SUPERUSER_NAME`、`DJANGO_SUPERUSER_PASSWORD` 以自動建立管理員帳號（以 email 登入）。
 
 ```bash
 python -c "import secrets; print(secrets.token_urlsafe(50))"
@@ -70,7 +70,7 @@ cd backend && pip install -r requirements.txt && DJANGO_USE_SQLITE=1 DJANGO_DEBU
 |---|---|
 | `GET /api/health/` | 健康檢查（含資料庫連線） |
 | `GET /api/csrf/` | 設定 CSRF cookie |
-| `GET /api/auth/me/`、`POST /api/auth/login/`、`POST /api/auth/logout/` | 登入狀態（Django session） |
+| `GET /api/auth/me/`、`POST /api/auth/login/ {email, password}`、`POST /api/auth/logout/` | 登入狀態（Django session） |
 
 ## 目錄結構
 
@@ -78,6 +78,11 @@ cd backend && pip install -r requirements.txt && DJANGO_USE_SQLITE=1 DJANGO_DEBU
 backend/
   config/           Django 設定、URL
   core/             健康檢查、登入 / 登出 API、管理後台登入導向
+  accounts/         USERS（自訂使用者模型，以 email 登入）、WORKER、WORKER_AREA
+  trees/            ZIPCODE、SPECIES_TRAIT、TREES
+  tickets/          ISSUE_TICKET、TICKET_PHOTO、ASSIGNMENT、MAINT_RESULT、RESULT_PHOTO
+  adoptions/        ADOPTION_APPLICATION、SUSPENSION、ADOPTION、CARE_LOG、LOG_PHOTO、VIOLATION
+  wishes/           WISH_REQUEST
 frontend/
   src/api/          API client（fetch + CSRF）
   src/components/   Layout、ErrorBoundary

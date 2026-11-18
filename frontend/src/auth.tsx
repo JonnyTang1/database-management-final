@@ -3,15 +3,21 @@ import { Navigate, useLocation } from "react-router-dom";
 
 import { api, ensureCsrf } from "./api/client";
 
+export type Role = "general" | "worker" | "admin";
+
 export interface User {
-  username: string;
+  user_id: number;
+  name: string;
+  email: string;
+  role: Role;
+  /** role === "admin"，可進入 Django 管理後台 */
   is_staff: boolean;
 }
 
 interface AuthState {
   user: User | null;
   loading: boolean;
-  login: (username: string, password: string) => Promise<void>;
+  login: (email: string, password: string) => Promise<void>;
   logout: () => Promise<void>;
 }
 
@@ -29,9 +35,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       .finally(() => setLoading(false));
   }, []);
 
-  const login = useCallback(async (username: string, password: string) => {
+  const login = useCallback(async (email: string, password: string) => {
     await ensureCsrf();
-    const res = await api.post<{ user: User }>("/auth/login/", { username, password });
+    const res = await api.post<{ user: User }>("/auth/login/", { email, password });
     setUser(res.user);
   }, []);
 
