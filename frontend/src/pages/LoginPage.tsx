@@ -13,7 +13,7 @@ export default function LoginPage() {
   const [params] = useSearchParams();
   const next = safeNext(params.get("next"));
   const toAdmin = next.startsWith("/admin");
-  const [username, setUsername] = useState("");
+  const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -28,7 +28,7 @@ export default function LoginPage() {
     setBusy(true);
     setError(null);
     try {
-      await login(username, password);
+      await login(email, password);
     } catch (err) {
       setError(errorMessage(err));
       setBusy(false);
@@ -42,11 +42,11 @@ export default function LoginPage() {
     <div className="login-screen">
       <div className="login-box">
         <h1 className="login-title">路樹維護系統</h1>
-        <p className="login-subtitle muted">{toAdmin ? "登入管理後台" : "請以帳號登入"}</p>
+        <p className="login-subtitle muted">{toAdmin ? "登入管理後台" : "請以電子郵件登入"}</p>
 
         {user && toAdmin && !user.is_staff ? (
           <div className="card login-card">
-            <p className="error">帳號「{user.username}」沒有管理後台的權限。</p>
+            <p className="error">帳號「{user.email}」沒有管理後台的權限。</p>
             <div className="login-actions">
               <button className="btn primary block" onClick={() => logout()}>
                 改用其他帳號登入
@@ -61,10 +61,11 @@ export default function LoginPage() {
         ) : (
           <form className="card form login-card" onSubmit={onSubmit}>
             <label>
-              帳號
+              電子郵件
               <input
-                value={username}
-                onChange={(e) => setUsername(e.target.value)}
+                type="email"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
                 autoComplete="username"
                 autoFocus
                 required

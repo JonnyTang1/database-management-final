@@ -45,7 +45,7 @@ export default function Layout() {
         {!loading &&
           (user ? (
             <span className="user">
-              {user.username}
+              {user.name}
               <button className="btn small" onClick={() => logout()}>
                 登出
               </button>

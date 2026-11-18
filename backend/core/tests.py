@@ -16,13 +16,31 @@ class AdminLoginRedirectTests(TestCase):
         self.assertEqual(res["Location"], "/login?next=%2Fadmin%2F")
 
     def test_staff_session_from_custom_login_opens_admin(self):
-        get_user_model().objects.create_user("staff", password="pw", is_staff=True, is_superuser=True)
-        self.client.post("/api/auth/login/", {"username": "staff", "password": "pw"}, content_type="application/json")
+        get_user_model().objects.create_superuser("admin@example.com", password="pw", name="管理員")
+        self.client.post(
+            "/api/auth/login/", {"email": "admin@example.com", "password": "pw"}, content_type="application/json"
+        )
         self.assertEqual(self.client.get("/admin/").status_code, 200)
 
     def test_admin_logout_redirects_to_custom_login(self):
-        get_user_model().objects.create_user("staff", password="pw", is_staff=True)
-        self.client.login(username="staff", password="pw")
+        get_user_model().objects.create_superuser("admin@example.com", password="pw", name="管理員")
+        self.client.login(username="admin@example.com", password="pw")
         res = self.client.post("/admin/logout/")
         self.assertEqual(res["Location"], "/login")
         self.assertIsNone(self.client.get("/api/auth/me/").json()["user"])
+
+
+class AdminPagesTests(TestCase):
+    """每個註冊到管理後台的資料表，列表頁與新增頁都能正常開啟。"""
+
+    def test_all_admin_pages_render(self):
+        from django.contrib import admin
+
+        get_user_model().objects.create_superuser("admin@example.com", password="pw", name="管理員")
+        self.client.login(username="admin@example.com", password="pw")
+        for model in admin.site._registry:
+            opts = model._meta
+            for page in ("changelist", "add"):
+                url = f"/admin/{opts.app_label}/{opts.model_name}/" + ("add/" if page == "add" else "")
+                with self.subTest(url=url):
+                    self.assertEqual(self.client.get(url).status_code, 200)

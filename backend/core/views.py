@@ -42,7 +42,13 @@ class CsrfView(APIView):
 
 
 def _user_payload(user):
-    return {"username": user.username, "is_staff": user.is_staff}
+    return {
+        "user_id": user.user_id,
+        "name": user.name,
+        "email": user.email,
+        "role": user.role,
+        "is_staff": user.is_staff,
+    }
 
 
 class MeView(APIView):
@@ -56,18 +62,18 @@ class MeView(APIView):
 
 
 class LoginView(APIView):
-    """POST /api/auth/login/ {username, password}：以 Django session 登入。"""
+    """POST /api/auth/login/ {email, password}：以 Django session 登入；停用的帳號無法登入。"""
 
     permission_classes = [AllowAny]
 
     def post(self, request):
         user = authenticate(
             request,
-            username=request.data.get("username", ""),
+            username=request.data.get("email", ""),
             password=request.data.get("password", ""),
         )
         if user is None:
-            return Response({"detail": "帳號或密碼錯誤"}, status=status.HTTP_400_BAD_REQUEST)
+            return Response({"detail": "電子郵件或密碼錯誤"}, status=status.HTTP_400_BAD_REQUEST)
         login(request, user)
         return Response({"user": _user_payload(user)})
 
