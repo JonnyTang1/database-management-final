@@ -14,4 +14,6 @@ urlpatterns = [
     path("admin/logout/", LogoutView.as_view(next_page="/login"), name="admin-logout"),
     path("admin/", admin.site.urls),
     path("api/", include("core.urls")),
+    path("api/adoptions/", include("adoptions.urls")),
+    path("api/wishes/", include("wishes.urls")),
 ]
