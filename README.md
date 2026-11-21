@@ -4,7 +4,13 @@
 架構沿用 [investment-system](https://github.com/JonnyTang1/investment-system) 與
 [bitfinex-margin-funding-bot](https://github.com/JonnyTang1/bitfinex-margin-funding-bot)。
 
-目前包含共用骨架（登入、健康檢查、版面）與資料字典中的 18 個資料表（Django models + migrations + 管理後台），業務 API 與頁面待後續加入。
+目前狀態：
+
+- **資料層**：資料字典中的 18 個資料表（Django models + migrations + 資料後台）
+- **前端**：三種角色的功能頁面已完整實作（見下方「前端」）
+- **後端業務 API**：待實作；規格見 [`docs/frontend-api.md`](docs/frontend-api.md)
+
+後端業務 API 完成前，前端以內建的 mock API 提供資料，可獨立執行與展示。
 
 ## 架構
 
@@ -72,26 +78,82 @@ cd backend && pip install -r requirements.txt && DJANGO_USE_SQLITE=1 DJANGO_DEBU
 | `GET /api/csrf/` | 設定 CSRF cookie |
 | `GET /api/auth/me/`、`POST /api/auth/login/ {email, password}`、`POST /api/auth/logout/` | 登入狀態（Django session） |
 
+## 前端
+
+### 功能對照（企畫書 1.1 節）
+
+| 角色 | 頁面 | 路徑 | 對應功能 |
+|---|---|---|---|
+| 所有人 | 路樹查詢 / 詳情 | `/trees`、`/trees/:id` | 依地區、樹種、健康狀態查詢；詳情含案件紀錄與認養歷程 |
+| 一般使用者 | 我要回報 | `/report` | 1.1.2-1 新增問題回報（具名 / 匿名、上傳照片） |
+| 一般使用者 | 我的案件 | `/my/tickets` | 1.1.2-2 查詢案件處理進度 |
+| 一般使用者 | 我的認養 | `/my/adoptions` | 1.1.2-3 申請認養、1.1.2-4 提交及查詢維護日誌、積分與違規 |
+| 一般使用者 | 待辦工作 | `/my/tasks` | 1.1.2-5 處理認養樹木的案件 |
+| 一般使用者 | 種樹許願 | `/wishes` | 1.1.2-6 提出及查詢種樹許願 |
+| 維護人員 | 維護範圍 | `/worker/area` | 1.1.3-1 設定維護範圍（管理員指定時鎖定） |
+| 維護人員 | 待辦工作 | `/my/tasks` | 1.1.3-2 接收及查詢案件、1.1.3-3 回報維護結果 |
+| 維護人員 | 種植工作 | `/worker/planting` | 1.1.3-4 執行種植及回報結果 |
+| 管理員 | 案件審核與分派 | `/manage/tickets` | 1.1.4-1 審核及分派、1.1.4-3 建立定期維護案件 |
+| 管理員 | 維護結果檢查 | `/manage/results` | 1.1.4-2 檢查案件處理結果（可要求補件） |
+| 管理員 | 認養申請審核 | `/manage/adoptions` | 1.1.4-4 審核認養申請（附申請人歷史紀錄） |
+| 管理員 | 維護日誌與積分 | `/manage/care-logs` | 1.1.4-5 審核日誌、給分與記錄違規 |
+| 管理員 | 停權管理 | `/manage/suspensions` | 1.1.4-7 管理認養停權 |
+| 管理員 | 種樹許願審核 | `/manage/wishes` | 1.1.4-9 審核及分派種樹許願 |
+| 管理員 | 維護人員範圍 | `/manage/workers` | 1.1.4-6 指定維護人員的維護範圍 |
+| 管理員 | 路樹管理 | `/manage/trees` | 1.1.4-8 管理路樹資料（軟刪除） |
+
+> SPA 的管理頁面放在 `/manage/`，不是 `/admin/`：nginx 會把 `/admin/` 全部轉給 Django，
+> 該路徑留給 Django 的資料後台。
+
+### 示範資料模式
+
+`VITE_USE_MOCK=1`（預設）時，所有 `/api/...` 請求由 `frontend/src/api/mock/` 接手，
+不需要後端就能跑完整流程。登入頁會列出示範帳號，點一下即可登入：
+
+| 帳號 | 角色 |
+|---|---|
+| `ming@example.com` | 一般使用者（有認養樹木、有待辦） |
+| `yijun@example.com` | 一般使用者（回報人） |
+| `zhihao@example.com` | 維護人員（自行設定範圍） |
+| `meiling@example.com` | 維護人員（範圍由管理員指定並鎖定） |
+| `admin@example.com` | 管理員 |
+
+密碼皆為 `demo1234`。資料存在記憶體中，重新整理頁面即還原。
+
+後端業務 API 完成後，把 `.env` 的 `VITE_USE_MOCK` 改成 `0` 重新建置即可；
+mock 會被切成獨立 chunk，設為 `0` 時完全不會載入。
+
+### 給後端的介面契約
+
+- [`docs/frontend-api.md`](docs/frontend-api.md)：所有端點的路徑、請求 / 回應格式與商業規則
+- `frontend/src/api/types.ts`：資料字典對應的 TypeScript 型別
+- `frontend/src/api/endpoints.ts`：端點與方法一覽
+- `frontend/src/api/mock/server.ts`：各端點應有的行為（權限、狀態轉換、衍生欄位計算）
+
 ## 目錄結構
 
 ```
 backend/
   config/           Django 設定、URL
-  core/             健康檢查、登入 / 登出 API、管理後台登入導向
+  core/             健康檢查、登入 / 登出 API、資料後台登入導向
   accounts/         USERS（自訂使用者模型，以 email 登入）、WORKER、WORKER_AREA
   trees/            ZIPCODE、SPECIES_TRAIT、TREES
   tickets/          ISSUE_TICKET、TICKET_PHOTO、ASSIGNMENT、MAINT_RESULT、RESULT_PHOTO
   adoptions/        ADOPTION_APPLICATION、SUSPENSION、ADOPTION、CARE_LOG、LOG_PHOTO、VIOLATION
   wishes/           WISH_REQUEST
 frontend/
-  src/api/          API client（fetch + CSRF）
-  src/components/   Layout、ErrorBoundary
-  src/pages/        首頁、登入、404
-  src/auth.tsx      登入狀態、RequireAuth
+  src/api/          API client、型別、端點定義
+  src/api/mock/     內建 mock API 與種子資料（VITE_USE_MOCK=1 時啟用）
+  src/components/   Layout、共用 UI 元件、路樹搜尋下拉
+  src/lib/          日期格式化、useAsync / useAction 等 hooks
+  src/pages/        各角色的功能頁面
+  src/auth.tsx      登入狀態、RequireAuth（含角色檢查）
+  src/index.css     設計系統（設計代幣、元件樣式、深色模式、響應式）
+docs/               企畫書、資料字典、前端 API 規格
 nginx/              SPA 建置 + 反向代理設定
 ```
 
 ## 新增功能
 
 1. 後端：`python manage.py startapp <app>`，加入 `config/settings.py` 的 `INSTALLED_APPS`，並在 `config/urls.py` 掛上 `path("api/<app>/", include("<app>.urls"))`。
-2. 前端：在 `src/pages/` 新增頁面，於 `src/App.tsx` 加路由（需登入的頁面以 `RequireAuth` 包起來），並在 `src/components/Layout.tsx` 的 `NAV_ITEMS` 加選單。
+2. 前端：在 `src/api/types.ts` 補型別、`src/api/endpoints.ts` 補端點，於 `src/pages/` 新增頁面，在 `src/App.tsx` 加路由（需登入的頁面以 `RequireAuth` 包起來，限定角色再加 `roles`），並在 `src/components/Layout.tsx` 的 `MAIN_ITEMS` 或 `MENUS` 加選單。
