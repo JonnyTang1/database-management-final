@@ -71,6 +71,7 @@ cd backend && pip install -r requirements.txt && DJANGO_USE_SQLITE=1 DJANGO_DEBU
 | `GET /api/health/` | 健康檢查（含資料庫連線） |
 | `GET /api/csrf/` | 設定 CSRF cookie |
 | `GET /api/auth/me/`、`POST /api/auth/login/ {email, password}`、`POST /api/auth/logout/` | 登入狀態（Django session） |
+| `/api/tickets/…`、`/api/assignments/…`、`/api/results/…` | 問題回報、案件分派、維護結果（測試清單見 [docs/tickets_api.md](docs/tickets_api.md)） |
 
 ## 目錄結構
 
