@@ -58,7 +58,11 @@ def assignment_data(assignment):
 def ticket_data(ticket, viewer=None):
     """viewer 不是管理員也不是回報人時，不揭露回報人身分。"""
     tree = ticket.tree
-    show_reporter = viewer is None or is_admin(viewer) or ticket.reporter_id == getattr(viewer, "pk", None)
+    show_reporter = (
+        viewer is None
+        or is_admin(viewer)
+        or (ticket.reporter_id is not None and ticket.reporter_id == getattr(viewer, "pk", None))
+    )
     assignments = sorted(ticket.assignments.all(), key=lambda a: a.assignment_id, reverse=True)
     return {
         "ticket_id": ticket.ticket_id,

@@ -11,7 +11,7 @@ from django.core.files.storage import default_storage
 from django.utils import timezone
 from rest_framework.exceptions import ValidationError
 from rest_framework.parsers import FormParser, MultiPartParser
-from rest_framework.permissions import IsAuthenticated
+from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
@@ -21,7 +21,8 @@ CATEGORIES = {"tickets", "results", "logs"}
 
 
 class UploadView(APIView):
-    permission_classes = [IsAuthenticated]
+    # 未登入者可以匿名回報問題，因此也能上傳回報照片（僅限 tickets 類別）
+    permission_classes = [AllowAny]
     parser_classes = [MultiPartParser, FormParser]
 
     def post(self, request):
@@ -36,6 +37,8 @@ class UploadView(APIView):
         category = request.data.get("category", "")
         if category not in CATEGORIES:
             category = "misc"
+        if not request.user.is_authenticated:
+            category = "tickets"
         name = default_storage.save(
             f"uploads/{category}/{timezone.localdate():%Y/%m}/{uuid.uuid4().hex}{ext}", upload
         )

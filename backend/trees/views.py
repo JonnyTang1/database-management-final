@@ -5,7 +5,7 @@ from django.db.models import CharField, Q
 from django.db.models.functions import Cast
 from rest_framework import generics, status
 from rest_framework.exceptions import PermissionDenied, ValidationError
-from rest_framework.permissions import IsAuthenticated
+from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
@@ -22,6 +22,7 @@ class ZipcodeListView(generics.ListAPIView):
     """GET ?borough=：Zipcode[]，含 tree_count（該區使用中的路樹數）。"""
 
     serializer_class = ZipcodeSerializer
+    permission_classes = [AllowAny]
 
     def get_queryset(self):
         queryset = selectors.zipcodes_with_count()
@@ -31,6 +32,7 @@ class ZipcodeListView(generics.ListAPIView):
 
 class ZipcodeDetailView(generics.RetrieveAPIView):
     serializer_class = ZipcodeSerializer
+    permission_classes = [AllowAny]
 
     def get_queryset(self):
         return selectors.zipcodes_with_count()
@@ -38,6 +40,7 @@ class ZipcodeDetailView(generics.RetrieveAPIView):
 
 class SpeciesTraitListView(generics.ListAPIView):
     serializer_class = SpeciesTraitSerializer
+    permission_classes = [AllowAny]
 
     def get_queryset(self):
         queryset = SpeciesTrait.objects.all()
@@ -48,6 +51,7 @@ class SpeciesTraitListView(generics.ListAPIView):
 class SpeciesTraitDetailView(generics.RetrieveAPIView):
     queryset = SpeciesTrait.objects.all()
     serializer_class = SpeciesTraitSerializer
+    permission_classes = [AllowAny]
 
 
 # ---------------------------------------------------------------- 路樹
@@ -66,9 +70,9 @@ def _tree_data(tree_id):
 
 
 class TreeListCreateView(APIView):
-    """GET 查詢路樹（分頁）；POST 新增路樹（管理員）。"""
+    """GET 查詢路樹（分頁，公開）；POST 新增路樹（管理員）。"""
 
-    permission_classes = [IsAuthenticated, IsAdminForWrites]
+    permission_classes = [IsAdminForWrites]
 
     def get(self, request):
         params = request.query_params
@@ -125,7 +129,7 @@ class TreeListCreateView(APIView):
 class TreeDetailView(APIView):
     """GET 路樹詳情（含樹種、歷次案件與認養）；PATCH 編輯、DELETE 軟刪除（管理員）。"""
 
-    permission_classes = [IsAuthenticated, IsAdminForWrites]
+    permission_classes = [IsAdminForWrites]
 
     def get(self, request, pk):
         from adoptions.selectors import adoptions_with_stats
@@ -161,7 +165,7 @@ class TreeDetailView(APIView):
 
 
 class TreeRestoreView(APIView):
-    permission_classes = [IsAuthenticated, IsAdminForWrites]
+    permission_classes = [IsAdminForWrites]
 
     def post(self, request, pk):
         services.restore_tree(pk)
@@ -171,7 +175,7 @@ class TreeRestoreView(APIView):
 class TreeDeactivateView(APIView):
     """POST：與 DELETE 相同（保留給不方便送 DELETE 的用戶端）。"""
 
-    permission_classes = [IsAuthenticated, IsAdminForWrites]
+    permission_classes = [IsAdminForWrites]
 
     def post(self, request, pk):
         services.deactivate_tree(pk)

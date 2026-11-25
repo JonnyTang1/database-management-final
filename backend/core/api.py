@@ -49,7 +49,7 @@ class IsWorker(BasePermission):
 
 
 class IsAdminForWrites(BasePermission):
-    """讀取開放給登入者，寫入僅限管理員。"""
+    """讀取公開（含未登入），寫入僅限管理員。"""
 
     message = "此功能僅限管理員使用。"
 

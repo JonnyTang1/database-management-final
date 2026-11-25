@@ -84,8 +84,31 @@ class ReportTests(TicketApiTestBase):
         self.assertEqual(self.client_for(self.user).get("/api/tickets/?mine=true").json()["count"], 0)
         self.assertEqual(self.client_for(self.user).get(f"/api/tickets/{ticket.pk}/").status_code, 403)
 
+    def test_guest_report_is_always_anonymous(self):
+        guest = self.client_for()
+        res = guest.post("/api/tickets/", {"tree_id": 1, "issue_type": "病蟲害", "anonymous": False}, format="json")
+        self.assertEqual(res.status_code, 201, res.content)
+        self.assertIsNone(res.json()["reporter_id"])
+        self.assertIsNone(IssueTicket.objects.get(pk=res.json()["ticket_id"]).reporter_id)
+        # 未登入仍不能查詢案件
+        self.assertEqual(guest.get("/api/tickets/").status_code, 403)
+        self.assertEqual(guest.get(f"/api/tickets/{res.json()['ticket_id']}/").status_code, 403)
+        self.assertEqual(guest.post("/api/tickets/", {"tree_id": 999, "issue_type": "x"}, format="json").status_code, 400)
+
+    def test_guest_can_browse_trees_without_seeing_reporters(self):
+        self.report(self.user)
+        guest = self.client_for()
+        self.assertEqual(guest.get("/api/trees/").json()["count"], 2)
+        self.assertEqual(guest.get("/api/trees/zipcodes/").status_code, 200)
+        self.assertEqual(guest.get("/api/trees/species/").status_code, 200)
+        detail = guest.get("/api/trees/1/").json()
+        self.assertIsNone(detail["tickets"][0]["reporter_id"])
+        self.assertIsNone(detail["tickets"][0]["reporter_name"])
+        self.assertEqual(guest.get("/api/trees/?is_active=all").status_code, 403)
+        self.assertEqual(guest.post("/api/trees/", {"tree_id": 9}, format="json").status_code, 403)
+        self.assertEqual(guest.delete("/api/trees/1/").status_code, 403)
+
     def test_report_validation(self):
-        self.assertEqual(self.client_for().post("/api/tickets/", {}, format="json").status_code, 403)
         self.assertEqual(self.report(self.user, tree_id=999).status_code, 400)
         self.assertEqual(self.report(self.user, issue_type="").status_code, 400)
         self.assertEqual(self.report(self.user, unknown=1).status_code, 400)

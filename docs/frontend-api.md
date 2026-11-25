@@ -17,7 +17,8 @@
 |---|---|
 | 路徑前綴 | 每個 app 掛在自己的前綴下：`/api/accounts/`、`/api/trees/`、`/api/tickets/`（含 `assignments/`、`results/`）、`/api/adoptions/`、`/api/wishes/` |
 | 照片 | 先 `POST /api/uploads/` 取得 `photo_url`，表單再以 `photo_urls` 陣列送出（JSON），不在各表單內直接 multipart 上傳 |
-| 回報問題 | 須登入；`anonymous: true` 時 `reporter_id` 存 NULL |
+| 回報問題 | 不需登入；未登入者的回報一律匿名（`reporter_id` 為 NULL），登入者可選 `anonymous: true`。照片上傳同樣開放（未登入僅限 tickets 類別） |
+| 路樹查詢 | `GET /api/trees/…`（含郵遞區號、樹種、詳情）公開唯讀，供未登入者選擇回報的路樹；詳情中只有管理員與回報人本人看得到回報人；停用路樹與寫入仍限管理員 |
 | 申請認養 | 僅限 `role = general`（企畫書 1.1.2-3）；其他角色回 403，前端只對一般使用者顯示「申請認養」 |
 | 分派處理人員 | 維護人員的服務範圍須涵蓋該樹郵遞區號（企畫書 1.1.3-1），或為該樹目前的認養人；否則 400 |
 | 結案 | 最新一次分派的最新維護結果須為 `approved` |

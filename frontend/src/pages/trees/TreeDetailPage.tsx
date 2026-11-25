@@ -54,7 +54,7 @@ export default function TreeDetailPage() {
                 <Link className="btn" to="/trees">
                   回到列表
                 </Link>
-                {user && tree.is_active && (
+                {tree.is_active && (
                   <Link className="btn" to={`/report?tree=${tree.tree_id}`}>
                     回報問題
                   </Link>

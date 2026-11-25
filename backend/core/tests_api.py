@@ -104,4 +104,10 @@ class UploadTests(TestCase):
     def test_rejects_bad_files(self):
         self.assertEqual(self.upload("a.exe").status_code, 400)
         self.assertEqual(self.client.post("/api/uploads/", {}, format="multipart").status_code, 400)
-        self.assertEqual(APIClient().post("/api/uploads/", {}).status_code, 403)
+
+    def test_guest_upload_is_limited_to_ticket_photos(self):
+        guest = APIClient()
+        file = SimpleUploadedFile("a.png", b"\x89PNG fake", content_type="image/png")
+        res = guest.post("/api/uploads/", {"file": file, "category": "logs"}, format="multipart")
+        self.assertEqual(res.status_code, 200)
+        self.assertIn("/uploads/tickets/", res.json()["photo_url"])

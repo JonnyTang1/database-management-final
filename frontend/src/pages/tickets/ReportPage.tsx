@@ -5,6 +5,7 @@ import { createTicket, getTree } from "../../api/endpoints";
 import { ISSUE_TYPES, type Tree } from "../../api/types";
 import TreePicker from "../../components/TreePicker";
 import { ErrorNote, Field, InfoNote, Panel, PageHeader, PhotoInput } from "../../components/ui";
+import { useAuth } from "../../auth";
 import { useAction } from "../../lib/hooks";
 
 /**
@@ -12,7 +13,7 @@ import { useAction } from "../../lib/hooks";
  *
  * 可從路樹詳情頁帶 `?tree=<tree_id>` 進來自動選好路樹。
  * 匿名回報的 reporter_id 存為 NULL，送出後無法查詢後續進度，
- * 因此在勾選時明確提醒。
+ * 因此在勾選時明確提醒。未登入也可以回報，此時一律為匿名。
  */
 export default function ReportPage() {
   const [params] = useSearchParams();
@@ -23,7 +24,9 @@ export default function ReportPage() {
   const [customIssue, setCustomIssue] = useState("");
   const [description, setDescription] = useState("");
   const [photos, setPhotos] = useState<string[]>([]);
-  const [anonymous, setAnonymous] = useState(false);
+  const { user } = useAuth();
+  const [anonymousChoice, setAnonymous] = useState(false);
+  const anonymous = !user || anonymousChoice;
   const [created, setCreated] = useState<number | null>(null);
   const action = useAction();
 
@@ -149,11 +152,17 @@ export default function ReportPage() {
               <PhotoInput prefix="tickets" value={photos} onChange={setPhotos} />
             </Field>
 
-            <label className="check">
-              <input type="checkbox" checked={anonymous} onChange={(e) => setAnonymous(e.target.checked)} />
-              匿名回報
-            </label>
-            {anonymous && (
+            {user ? (
+              <label className="check">
+                <input type="checkbox" checked={anonymous} onChange={(e) => setAnonymous(e.target.checked)} />
+                匿名回報
+              </label>
+            ) : (
+              <InfoNote>
+                目前未登入，這筆回報會以匿名方式送出。若想追蹤處理進度，請先<Link to="/login?next=%2Freport">登入</Link>。
+              </InfoNote>
+            )}
+            {user && anonymous && (
               <InfoNote>匿名回報一樣會進入處理流程，但系統不會記錄回報人，之後無法查詢這筆案件的進度。</InfoNote>
             )}
 

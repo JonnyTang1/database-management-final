@@ -84,7 +84,8 @@ class ReferenceDataApiTests(TestCase):
         )
         self.assertEqual(self.client.get(reverse("species-detail", args=["missing species"])).status_code, 404)
 
-    def test_anonymous_and_disabled_accounts_cannot_read(self):
+    def test_reference_data_is_public_for_guest_reports(self):
+        # 未登入也能回報問題，因此主檔與路樹查詢公開唯讀
         urls = [
             reverse("zipcode-list"),
             reverse("zipcode-detail", args=["00501"]),
@@ -94,14 +95,7 @@ class ReferenceDataApiTests(TestCase):
         self.client.logout()
         for url in urls:
             with self.subTest(user="anonymous", url=url):
-                self.assertEqual(self.client.get(url).status_code, 403)
-
-        self.client.force_login(self.user)
-        self.user.account_status = "disabled"
-        self.user.save(update_fields=["account_status"])
-        for url in urls:
-            with self.subTest(user="disabled", url=url):
-                self.assertEqual(self.client.get(url).status_code, 403)
+                self.assertEqual(self.client.get(url).status_code, 200)
 
     def test_reference_data_is_read_only_for_users_and_admins(self):
         cases = [
@@ -420,14 +414,15 @@ class TreeApiTests(TestCase):
                 self.assertEqual(str(self.tree.longitude), "-73.900000")
 
     def test_session_authentication_csrf_and_disabled_account(self):
+        # 路樹查詢公開唯讀（未登入也能回報問題）；寫入仍需管理員
         self.client.logout()
-        self.assertEqual(self.client.get(self.list_url).status_code, 403)
-        self.assertEqual(self.client.get(self.detail_url).status_code, 403)
+        self.assertEqual(self.client.get(self.list_url).status_code, 200)
+        self.assertEqual(self.client.get(self.detail_url).status_code, 200)
         self.assertEqual(self.client.post(self.list_url, self.create_data(), content_type="application/json").status_code, 403)
         self.client.force_login(self.user)
         self.user.account_status = "disabled"
         self.user.save(update_fields=["account_status"])
-        self.assertEqual(self.client.get(self.list_url).status_code, 403)
+        self.assertEqual(self.client.get(self.list_url, {"is_active": "false"}).status_code, 403)
 
         client = Client(enforce_csrf_checks=True)
         client.force_login(self.admin)
@@ -445,8 +440,8 @@ class TreeApiTests(TestCase):
         self.client.force_login(self.admin)
         self.admin.account_status = "disabled"
         self.admin.save(update_fields=["account_status"])
-        self.assertEqual(self.client.get(self.list_url).status_code, 403)
-        self.assertEqual(self.client.get(self.detail_url).status_code, 403)
+        # 停用帳號的 session 視同未登入：只能看公開資料，不能查停用的路樹或寫入
+        self.assertEqual(self.client.get(self.list_url, {"is_active": "all"}).status_code, 403)
         self.assertEqual(self.client.post(self.list_url, self.create_data(), content_type="application/json").status_code, 403)
         self.assertEqual(self.client.patch(self.detail_url, {"health": "Fair"}, content_type="application/json").status_code, 403)
         self.assertEqual(self.client.post(self.deactivate_url).status_code, 403)

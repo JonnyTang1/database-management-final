@@ -42,14 +42,8 @@ export default function App() {
         <Route path="trees/:treeId" element={<TreeDetailPage />} />
 
         {/* 一般使用者（維護人員與管理員同樣可用） */}
-        <Route
-          path="report"
-          element={
-            <RequireAuth>
-              <ReportPage />
-            </RequireAuth>
-          }
-        />
+        {/* 未登入也能回報（一律匿名） */}
+        <Route path="report" element={<ReportPage />} />
         <Route
           path="my/tickets"
           element={

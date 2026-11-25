@@ -855,7 +855,8 @@ route("GET", "/tickets/:id/", ({ params }) => {
 });
 
 route("POST", "/tickets/", ({ body }) => {
-  const user = me();
+  // 未登入也能回報，一律為匿名
+  const user = currentUserId === null ? null : me();
   const treeId = int(body, "tree_id");
   const tree = db.trees.find((t) => t.tree_id === treeId);
   if (!tree || !tree.is_active) throw bad("請選擇一棵有效的路樹");
@@ -867,7 +868,7 @@ route("POST", "/tickets/", ({ body }) => {
     ticket_type: "report",
     issue_type: issueType,
     description: str(body, "description").trim() || null,
-    reporter_id: bool(body, "anonymous") ? null : user.user_id,
+    reporter_id: !user || bool(body, "anonymous") ? null : user.user_id,
     created_at: now(),
     accepted_by: null,
     accepted_at: null,

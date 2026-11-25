@@ -4,7 +4,7 @@ from django.db.models import CharField, Exists, OuterRef, Q
 from django.db.models.functions import Cast
 from rest_framework import status
 from rest_framework.exceptions import PermissionDenied, ValidationError
-from rest_framework.permissions import IsAuthenticated
+from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
@@ -31,9 +31,13 @@ def _ticket_response(ticket_id, viewer, code=status.HTTP_200_OK):
 # ---------------------------------------------------------------- 案件
 
 class TicketListCreateView(APIView):
-    """GET ?mine=&status=&ticket_type=&stage=&tree_id=&search=（非管理員須帶 mine=true）；POST 新增問題回報。"""
+    """GET ?mine=&status=&ticket_type=&stage=&tree_id=&search=（非管理員須帶 mine=true）；POST 新增問題回報。
 
-    permission_classes = [IsAuthenticated]
+    POST 不需登入：未登入者的回報一律為匿名（reporter_id = NULL），無法查詢後續進度。
+    """
+
+    def get_permissions(self):
+        return [AllowAny()] if self.request.method == "POST" else [IsAuthenticated()]
 
     def get(self, request):
         mine = flag(request, "mine")
@@ -74,7 +78,9 @@ class TicketListCreateView(APIView):
 
     def post(self, request):
         data = validated(TicketCreateSerializer, request)
-        ticket = services.create_report(user=request.user, **data)
+        if not request.user.is_authenticated:
+            data["anonymous"] = True
+        ticket = services.create_report(user=request.user if request.user.is_authenticated else None, **data)
         return _ticket_response(ticket.pk, request.user, status.HTTP_201_CREATED)
 
 

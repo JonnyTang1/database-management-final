@@ -30,7 +30,7 @@ function Welcome() {
       <Section title="這個系統可以做什麼">
         <div className="quick-grid">
           <QuickCard icon="🔍" to="/trees" title="查詢路樹" desc="依地區、樹種與健康狀態查詢每棵路樹的基本資料與案件紀錄" />
-          <QuickCard icon="📣" to="/login" title="回報問題" desc="枝條斷裂、病蟲害、根部隆起等問題，可具名或匿名提出" />
+          <QuickCard icon="📣" to="/report" title="回報問題" desc="枝條斷裂、病蟲害、根部隆起等問題，可具名或匿名提出" />
           <QuickCard icon="🌱" to="/login" title="申請認養" desc="認養住家附近的路樹，定期提交維護日誌累積積分" />
           <QuickCard icon="✨" to="/login" title="種樹許願" desc="針對希望增設路樹的地點提出種植申請" />
         </div>
