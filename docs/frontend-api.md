@@ -1,0 +1,338 @@
+# 前端所需的後端 API 規格
+
+前端（`frontend/`）已完整實作，目前由內建的 mock API 提供資料。
+後端只要依本文件實作下列端點，把 `VITE_USE_MOCK` 設為 `0`，前端即可直接接上，不需任何改動。
+
+- 型別定義（請求 / 回應欄位）：`frontend/src/api/types.ts`
+- 端點對照（路徑與方法）：`frontend/src/api/endpoints.ts`
+- 行為參考（權限、狀態轉換、衍生欄位計算）：`frontend/src/api/mock/server.ts`
+- 測試資料：`frontend/src/api/mock/data.ts`（欄位與資料字典一致，可直接當 fixture）
+
+---
+
+## 0. 全域約定
+
+| 項目 | 約定 |
+|---|---|
+| 路徑前綴 | 全部掛在 `/api/` 之下 |
+| 驗證 | 沿用現有的 Django session（`/api/auth/login/`），不需要 JWT |
+| CSRF | 非安全方法帶 `X-CSRFToken`，前端已處理 |
+| 日期時間 | `DATETIME` 回傳 ISO 8601 字串；`DATE` 回傳 `YYYY-MM-DD` |
+| 小數 | `latitude` / `longitude` / `mature_height` 以 **數字** 回傳，請設定 `REST_FRAMEWORK = {"COERCE_DECIMAL_TO_STRING": False}` |
+| 分頁 | DRF `PageNumberPagination`：`{count, next, previous, results}`，查詢參數 `page`、`page_size` |
+| 錯誤 | 非 2xx 時回 `{"detail": "中文錯誤訊息"}`；前端會直接顯示這段文字給使用者 |
+| 權限 | 未登入 401、角色不符 403、找不到資料 404、驗證失敗 400 |
+
+### 顯示用欄位
+
+為了避免前端為了顯示一個名字而多打一次 API，列表端點請一併回傳 JOIN 後的欄位。
+命名慣例是在外鍵欄位後面加上 `_name` / `_address` 等，例如：
+
+```jsonc
+{
+  "ticket_id": 1001,
+  "tree_id": 180683,
+  "tree_address": "108 WEST 104 STREET",   // JOIN TREES
+  "tree_zipcode": "10025",
+  "tree_borough": "Manhattan",             // JOIN ZIPCODE
+  "reporter_id": 1,
+  "reporter_name": "王小明",                // JOIN USERS
+  "photos": ["uploads/tickets/1001-a.jpg"] // TICKET_PHOTO 展開成陣列
+}
+```
+
+多值屬性（`TICKET_PHOTO` / `RESULT_PHOTO` / `LOG_PHOTO` / `WORKER_AREA`）一律展開成字串陣列。
+
+---
+
+## 1. 已存在的端點
+
+| 方法 | 路徑 | 說明 |
+|---|---|---|
+| GET | `/api/health/` | 健康檢查 |
+| GET | `/api/csrf/` | 設定 CSRF cookie |
+| GET | `/api/auth/me/` | 目前登入者，未登入回 `{"user": null}` |
+| POST | `/api/auth/login/` | `{email, password}` |
+| POST | `/api/auth/logout/` | — |
+
+`/api/auth/me/` 的 `user` 需要多回兩個欄位供前端使用：`account_status`、`last_login`。
+
+---
+
+## 2. 儀表板
+
+### `GET /api/dashboard/`
+
+一次回傳首頁要用的統計，依角色決定哪些區塊有值（不適用的回 `null`）。
+
+```jsonc
+{
+  "general": {
+    "my_tickets": 3, "my_open_tickets": 1, "my_adoptions": 2,
+    "my_pending_logs": 1, "my_tasks": 1, "my_wishes": 2, "net_points": 45
+  },
+  "worker": {
+    "open_tasks": 3, "overdue_tasks": 1, "need_more_results": 1,
+    "planting_tasks": 1, "area_count": 2, "area_source": "self"
+  },
+  "admin": {
+    "pending_tickets": 3, "unassigned_tickets": 1, "pending_results": 1,
+    "pending_applications": 3, "pending_logs": 2, "pending_wishes": 2,
+    "overdue_assignments": 2, "active_adoptions": 3, "active_trees": 24
+  }
+}
+```
+
+`general` 對所有登入者都回傳（維護人員與管理員同樣可以回報、認養）。
+
+---
+
+## 3. 主檔
+
+| 方法 | 路徑 | 回應 |
+|---|---|---|
+| GET | `/api/trees/zipcodes/` | `Zipcode[]`，含 `tree_count`（該區有效路樹數） |
+| GET | `/api/trees/species/` | `SpeciesTrait[]` |
+
+---
+
+## 4. 路樹 TREES
+
+### `GET /api/trees/`
+
+查詢參數：`search`（比對 `tree_id` / `address` / `spc_common` / `zipcode`）、`zipcode`、`borough`、
+`spc_common`、`status`、`health`、`adoption_open`、`adoptable`、`is_active`、`page`、`page_size`。
+
+- `is_active` 預設 `true`；傳 `false` 只看已軟刪除的，傳 `all` 看全部（僅管理員需要）
+- `adoptable=true`：`adoption_open = TRUE` **且** `status = 'Alive'` **且** 沒有進行中的認養
+
+每筆 `Tree` 除了資料表欄位外，另需計算：
+
+| 欄位 | 計算方式 |
+|---|---|
+| `borough` | JOIN `ZIPCODE` |
+| `is_adopted` | 存在 `ADOPTION.released_at IS NULL` 且其申請指向本樹 |
+| `adopter_name` | 上述認養對應的 `USERS.name`，否則 `null` |
+| `open_ticket_count` | `ISSUE_TICKET` 中 `status <> 'rejected'` 且 `resolved_at IS NULL` 的筆數 |
+
+### `GET /api/trees/<tree_id>/`
+
+在 `Tree` 之上再加：`species`（`SpeciesTrait` 或 `null`）、`tickets`（該樹所有案件，新到舊，含 `assignments` 與 `results`）、`adoptions`（歷次認養，新到舊）。
+
+### 管理員專用
+
+| 方法 | 路徑 | 說明 |
+|---|---|---|
+| POST | `/api/trees/` | 新增；`tree_id` 由使用者輸入（沿用原始資料集編號，不自動遞增），重複須回 400 |
+| PATCH | `/api/trees/<id>/` | 編輯 |
+| DELETE | `/api/trees/<id>/` | **軟刪除**：`is_active = FALSE`、`removed_at = now()`、`adoption_open = FALSE`；若有進行中的認養，一併設 `released_at` 與 `end_reason = 'tree_removed'` |
+| POST | `/api/trees/<id>/restore/` | 取消停用 |
+
+---
+
+## 5. 問題案件 ISSUE_TICKET
+
+### `GET /api/tickets/`
+
+查詢參數：`mine`、`status`、`ticket_type`、`stage`、`tree_id`、`search`、`page`、`page_size`。
+
+- 非管理員只能帶 `mine=true`（只回 `reporter_id = 本人` 的案件），否則回 403
+- `stage` 是給管理員的流程篩選：
+  - `pending`：`status = 'submitted'`
+  - `unassigned`：`status = 'accepted'` 且沒有任何 `ASSIGNMENT` 且 `resolved_at IS NULL`
+  - `in_progress`：`status = 'accepted'` 且有 `ASSIGNMENT` 且 `resolved_at IS NULL`
+  - `resolved`：`resolved_at IS NOT NULL`
+
+### `POST /api/tickets/`
+
+```jsonc
+{ "tree_id": 180683, "issue_type": "枝條斷裂", "description": "…",
+  "photo_urls": ["uploads/tickets/a.jpg"], "anonymous": false }
+```
+
+`anonymous = true` 時 **`reporter_id` 存 `NULL`**（企畫書：匿名回報無法查詢進度）。
+`ticket_type` 固定 `report`、`status` 固定 `submitted`。
+
+### 其他
+
+| 方法 | 路徑 | Body | 說明 |
+|---|---|---|---|
+| GET | `/api/tickets/<id>/` | — | 回報人、處理人員或管理員才能看 |
+| POST | `/api/tickets/scheduled/` | `{tree_id, issue_type, description}` | 管理員建立定期維護：`ticket_type='scheduled'`、`reporter_id=NULL`、直接 `status='accepted'`。有認養人的樹應回 400 |
+| POST | `/api/tickets/<id>/review/` | `{action: "accept" \| "reject"}` | 設定 `status`、`accepted_by`、`accepted_at`；已審核過回 400 |
+| POST | `/api/tickets/<id>/assign/` | `{assignee_id, due_date}` | 新增一筆 `ASSIGNMENT`；同一案件可多次分派 |
+| POST | `/api/tickets/<id>/resolve/` | — | 設 `resolved_at`；**沒有任何 `status='approved'` 的維護結果時回 400** |
+| GET | `/api/tickets/<id>/assignable/` | — | `{adopter: UserBrief \| null, workers: Worker[]}`；`adopter` 為該樹目前認養人，`workers` 只列服務範圍涵蓋該樹 `zipcode` 的人員 |
+
+---
+
+## 6. 分派與維護結果 ASSIGNMENT / MAINT_RESULT
+
+### `GET /api/tickets/assignments/mine/?done=<bool>`
+
+處理人員（維護人員或認養人皆可）的待辦清單，回 `AssignmentTask[]`（不分頁）。
+
+- `latest_status`：該分派最新一筆 `MAINT_RESULT.status`，沒有則 `null`
+- `resolved`：對應案件的 `resolved_at IS NOT NULL`
+- `done=false`（預設）回「未完成」：`resolved = false` 且 `latest_status` 不是 `approved`
+  （所以 `need_more` 會重新回到待辦清單）
+- 依 `due_date` 由近到遠排序
+
+### `POST /api/tickets/assignments/<id>/results/`
+
+```jsonc
+{ "work_date": "2026-11-20", "content": "…", "note": "", "photo_urls": [] }
+```
+
+只有 `assignee_id = 本人` 可呼叫。新增 `MAINT_RESULT`（`status='pending'`、`reviewed_at=NULL`）與 `RESULT_PHOTO`，回傳更新後的 `AssignmentTask`。
+
+### `GET /api/tickets/results/?status=`（管理員）
+
+回 `MaintResultReviewItem`（`MaintResult` + `ticket_id` / `issue_type` / `tree_id` / `tree_address` / `assignee_name` / `due_date`）。
+
+### `POST /api/tickets/results/<id>/review/`（管理員）
+
+```jsonc
+{ "status": "approved" | "need_more", "review_comment": "…" }
+```
+
+`need_more` 時 `review_comment` 必填，否則 400。同時寫入 `reviewed_by`、`reviewed_at`。
+
+---
+
+## 7. 認養申請 ADOPTION_APPLICATION
+
+| 方法 | 路徑 | 說明 |
+|---|---|---|
+| GET | `/api/adoptions/applications/?mine=&status=` | 非管理員必須帶 `mine=true` |
+| POST | `/api/adoptions/applications/` | `{tree_id}` |
+| POST | `/api/adoptions/applications/<id>/review/` | `{status: "approved"\|"rejected", review_note}` |
+
+**申請時的檢核**（任一不符回 400）：申請人有停權紀錄、樹木不存在或已停用、`adoption_open = FALSE`、已有進行中的認養、同一人對同一棵樹已有 `submitted` 的申請。
+
+**核准時**：寫入 `reviewed_by` / `reviewed_at` / `review_note`，並**建立一筆 `ADOPTION`**（`application_id` 為主鍵、`adopted_at = now()`）。核准前要再檢查一次樹木是否已被他人認養。
+
+列表每筆另外附上申請人的歷史紀錄，供管理員評估：
+`applicant_current_adoptions`、`applicant_total_points`、`applicant_violation_count`、`applicant_suspended`。
+
+---
+
+## 8. 認養關係 ADOPTION
+
+| 方法 | 路徑 | 說明 |
+|---|---|---|
+| GET | `/api/adoptions/mine/` | 本人的所有認養，進行中的排前面 |
+| GET | `/api/adoptions/?user_id=&current=` | 管理員用 |
+| POST | `/api/adoptions/<application_id>/release/` | 自願結束：`released_at = now()`、`end_reason = 'voluntary'` |
+
+每筆 `Adoption` 需附上彙總欄位（企畫書假設 A7：累積積分為衍生資料，不另存）：
+
+| 欄位 | 計算方式 |
+|---|---|
+| `points_earned` | `SUM(CARE_LOG.points_earned)`，只算 `status = 'approved'` |
+| `points_deducted` | `SUM(VIOLATION.points_deducted)` |
+| `net_points` | `points_earned - points_deducted` |
+| `log_count` / `violation_count` | 筆數 |
+| `last_log_date` | `MAX(CARE_LOG.work_date)`，只算已核准 |
+
+---
+
+## 9. 維護日誌 CARE_LOG
+
+| 方法 | 路徑 | 說明 |
+|---|---|---|
+| GET | `/api/adoptions/care-logs/?mine=&status=&application_id=` | 非管理員必須帶 `mine=true` |
+| POST | `/api/adoptions/care-logs/` | `{application_id, work_date, content, note, photo_urls}` |
+| POST | `/api/adoptions/care-logs/<id>/review/` | `{status: "approved"\|"rejected", points_earned}` |
+
+- 提交檢核：只能為自己的認養提交、認養已結束回 400、`work_date` 不可是未來日期
+- 審核：`status = 'rejected'` 時 **`points_earned` 強制為 0**（企畫書 2.4.2）；`points_earned` 必須是 ≥ 0 的整數
+
+---
+
+## 10. 違規與停權 VIOLATION / SUSPENSION
+
+| 方法 | 路徑 | 說明 |
+|---|---|---|
+| GET | `/api/adoptions/violations/?mine=&user_id=` | 非管理員必須帶 `mine=true` |
+| POST | `/api/adoptions/violations/` | `{application_id, ticket_id, reason, points_deducted}`；`points_deducted > 0`，`ticket_id` 可為 `null` |
+| GET | `/api/adoptions/adopters/` | 管理員：以認養人為單位的彙總 `AdopterSummary[]`，依違規次數排序 |
+| GET | `/api/adoptions/suspensions/` | `Suspension[]`，含 `terminated_applications`（本次停權終止的 `application_id` 陣列） |
+| POST | `/api/adoptions/suspensions/` | `{user_id, reason, application_ids}` |
+
+**停權的處理**（一筆 `SUSPENSION` 可終止多筆認養）：
+
+1. 建立 `SUSPENSION`
+2. 對每筆指定的認養（`application_ids` 為空時代表該使用者名下全部進行中的認養）設
+   `released_at = now()`、`end_reason = 'suspended'`、`suspension_id = 新建立的編號`
+3. 對應的路樹重新開放申請（`adoption_open = TRUE`）
+4. 不刪除任何歷史資料
+
+---
+
+## 11. 種樹許願 WISH_REQUEST
+
+| 方法 | 路徑 | 說明 |
+|---|---|---|
+| GET | `/api/wishes/?mine=&status=&assigned_to_me=` | 非管理員必須帶 `mine=true` 或 `assigned_to_me=true` |
+| POST | `/api/wishes/` | `{wished_species, address, lat, lng}`；一律具名，`requester_id` 為登入者 |
+| POST | `/api/wishes/<id>/review/` | `{status: "approved"\|"rejected"}`（管理員） |
+| POST | `/api/wishes/<id>/assign/` | `{worker_id}`（管理員，僅 `approved` 可指定） |
+| POST | `/api/wishes/<id>/plant/` | `{tree_id, zipcode, address, latitude, longitude}`（維護人員） |
+
+`plant` 的處理：建立一棵新的 `TREES`（`spc_common` 取自 `wished_species`、`status='Alive'`、`adoption_open=TRUE`），
+把 `new_tree_id` 寫回許願並將 `status` 改為 `planted`。`tree_id` 重複須回 400。
+
+`Wish` 另外回一個 `zipcode` 欄位：由 `lat`/`lng` 判定的郵遞區號，供管理員依服務範圍指定人員。
+mock 以「最近的一棵既有路樹」近似，後端可改用實際的 GIS 查詢或郵遞區號邊界資料。
+
+---
+
+## 12. 維護人員與服務範圍 WORKER / WORKER_AREA
+
+| 方法 | 路徑 | 說明 |
+|---|---|---|
+| GET | `/api/accounts/workers/?zipcode=` | 管理員：`Worker[]` |
+| GET | `/api/accounts/me/area/` | 維護人員讀自己的資料 |
+| PUT | `/api/accounts/me/area/` | `{zipcodes: []}`；**`area_source = 'admin'` 時回 403** |
+| PUT | `/api/accounts/workers/<id>/area/` | 管理員指定；同時把 `area_source` 設為 `'admin'`、寫入 `area_set_by` / `area_set_at` |
+| POST | `/api/accounts/workers/<id>/area/unlock/` | 改回 `area_source = 'self'`、`area_set_by = NULL` |
+
+`Worker` 的 `zipcodes` 是 `WORKER_AREA` 展開的陣列；
+`open_assignments` 是「尚未通過檢查的分派數」（案件未結案，且最新維護結果不存在或為 `need_more`），供分派時參考負載。
+
+更新範圍的做法是整批覆寫：刪掉該人員的 `WORKER_AREA` 再插入新的；空陣列回 400。
+
+---
+
+## 13. 照片上傳
+
+目前前端在 `PhotoInput` 元件中讓使用者選檔，並產生 `uploads/<類別>/<時間戳>-<檔名>` 形式的路徑字串，
+隨表單一起送出（對應資料字典中 `photo_url VARCHAR(255)`）。
+
+實際要能上傳檔案時，後端需提供一個 multipart 端點，例如：
+
+```
+POST /api/uploads/   (multipart/form-data, field: file)
+→ 200 {"photo_url": "uploads/tickets/2026/11/abc123.jpg"}
+```
+
+前端只需要改 `frontend/src/components/ui.tsx` 的 `PhotoInput`：選檔後先打這個端點，
+再把回傳的 `photo_url` 放進表單狀態，其餘流程完全不變。
+
+---
+
+## 14. 建議的實作順序
+
+對照前端頁面，由影響面最大的開始：
+
+1. `/api/trees/`、`/api/trees/<id>/`、`/api/trees/zipcodes/`、`/api/trees/species/` — 路樹查詢與詳情，也是其他頁面的下拉來源
+2. `/api/tickets/` 系列 — 回報、我的案件、案件審核與分派
+3. `/api/tickets/assignments/mine/`、`/api/tickets/results/` — 待辦工作與結果檢查
+4. `/api/adoptions/` 系列 — 認養申請、日誌、積分、違規、停權
+5. `/api/wishes/` 系列
+6. `/api/accounts/` 系列
+7. `/api/dashboard/` — 彙總，最後做
+
+每做完一組，就可以把 `VITE_USE_MOCK=0` 開起來逐頁對照。
+也可以在 `frontend/src/api/client.ts` 裡依路徑做部分切換，混用真實 API 與 mock。

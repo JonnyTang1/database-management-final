@@ -16,6 +16,12 @@ export class ApiError extends Error {
   }
 }
 
+/**
+ * 後端業務 API 完成前，由 src/api/mock 接手所有請求。
+ * 要改接真正的後端，在 .env 設 `VITE_USE_MOCK=0`（或啟動時加 `VITE_USE_MOCK=0 npm run dev`）。
+ */
+export const USE_MOCK = import.meta.env.VITE_USE_MOCK !== "0";
+
 const SAFE_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
 
 function getCookie(name: string): string | undefined {
@@ -27,6 +33,15 @@ function getCookie(name: string): string | undefined {
 
 export async function apiFetch<T>(path: string, init: RequestInit = {}): Promise<T> {
   const method = (init.method ?? "GET").toUpperCase();
+
+  if (USE_MOCK) {
+    // 動態載入：VITE_USE_MOCK=0 建置時，mock 與種子資料會被切成獨立 chunk 而不會載入
+    const { mockFetch } = await import("./mock/server");
+    const res = await mockFetch(path, { ...init, method });
+    if (res.status >= 400) throw new ApiError(res.status, res.data);
+    return res.data as T;
+  }
+
   const headers = new Headers(init.headers);
   headers.set("Accept", "application/json");
   if (init.body && !(init.body instanceof FormData) && !headers.has("Content-Type")) {
