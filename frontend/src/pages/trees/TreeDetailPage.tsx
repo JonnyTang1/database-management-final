@@ -59,7 +59,7 @@ export default function TreeDetailPage() {
                     回報問題
                   </Link>
                 )}
-                {user && tree.is_active && tree.adoption_open && !tree.is_adopted && tree.status === "Alive" && (
+                {user?.role === "general" && tree.is_active && tree.adoption_open && !tree.is_adopted && tree.status === "Alive" && (
                   <button
                     className="btn primary"
                     disabled={apply.busy}

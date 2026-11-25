@@ -1,31 +1,39 @@
+"""路樹與主檔 API（掛在 /api/trees/）。端點與 docs/frontend-api.md §3、§4 一致。"""
+
 from django.db import IntegrityError, transaction
-from django.shortcuts import get_object_or_404
+from django.db.models import CharField, Q
+from django.db.models.functions import Cast
 from rest_framework import generics, status
 from rest_framework.exceptions import PermissionDenied, ValidationError
-from rest_framework.pagination import PageNumberPagination
-from rest_framework.permissions import BasePermission, IsAuthenticated
+from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from accounts.models import User
+from core.api import IsAdminForWrites, StandardPagination, get_or_404, is_admin
 
-from .models import SpeciesTrait, Tree, Zipcode
+from . import selectors, services
+from .models import SpeciesTrait, Tree
 from .serializers import SpeciesTraitSerializer, TreeSerializer, ZipcodeSerializer
-from .services import deactivate_tree
 
+
+# ---------------------------------------------------------------- 主檔（下拉選單用，唯讀）
 
 class ZipcodeListView(generics.ListAPIView):
+    """GET ?borough=：Zipcode[]，含 tree_count（該區使用中的路樹數）。"""
+
     serializer_class = ZipcodeSerializer
 
     def get_queryset(self):
-        queryset = Zipcode.objects.all()
+        queryset = selectors.zipcodes_with_count()
         borough = self.request.query_params.get("borough", "").strip()
         return queryset.filter(borough__iexact=borough) if borough else queryset
 
 
 class ZipcodeDetailView(generics.RetrieveAPIView):
-    queryset = Zipcode.objects.all()
     serializer_class = ZipcodeSerializer
+
+    def get_queryset(self):
+        return selectors.zipcodes_with_count()
 
 
 class SpeciesTraitListView(generics.ListAPIView):
@@ -42,79 +50,129 @@ class SpeciesTraitDetailView(generics.RetrieveAPIView):
     serializer_class = SpeciesTraitSerializer
 
 
-class IsAdminForWrites(BasePermission):
-    def has_permission(self, request, view):
-        return request.method in ("GET", "HEAD", "OPTIONS") or request.user.role == User.Role.ADMIN
+# ---------------------------------------------------------------- 路樹
 
-
-class TreePagination(PageNumberPagination):
-    page_size = 50
-    page_size_query_param = "page_size"
-    max_page_size = 100
-
-
-def boolean_query_param(request, name, default=None):
+def _bool_param(request, name):
     value = request.query_params.get(name)
-    if value is None:
-        return default
+    if value in (None, ""):
+        return None
     if value.lower() not in ("true", "false"):
         raise ValidationError({name: "請使用 true 或 false。"})
     return value.lower() == "true"
 
 
-class TreeListCreateView(generics.ListCreateAPIView):
-    serializer_class = TreeSerializer
-    permission_classes = [IsAuthenticated, IsAdminForWrites]
-    pagination_class = TreePagination
+def _tree_data(tree_id):
+    return TreeSerializer(selectors.trees_with_stats().get(pk=tree_id)).data
 
-    def get_queryset(self):
-        active = boolean_query_param(self.request, "is_active", default=True)
-        if not active and self.request.user.role != User.Role.ADMIN:
+
+class TreeListCreateView(APIView):
+    """GET 查詢路樹（分頁）；POST 新增路樹（管理員）。"""
+
+    permission_classes = [IsAuthenticated, IsAdminForWrites]
+
+    def get(self, request):
+        params = request.query_params
+        queryset = selectors.trees_with_stats()
+
+        # is_active 預設 true；false 只看已停用的、all 看全部（僅管理員）
+        active = params.get("is_active", "true").lower()
+        if active not in ("true", "false", "all"):
+            raise ValidationError({"is_active": "請使用 true、false 或 all。"})
+        if active != "true" and not is_admin(request.user):
             raise PermissionDenied("只有管理員可以查詢已停用的路樹。")
-        queryset = Tree.objects.select_related("zipcode", "species").filter(is_active=active)
+        if active != "all":
+            queryset = queryset.filter(is_active=(active == "true"))
+
         for param, field in (
-            ("zipcode", "zipcode_id"), ("borough", "zipcode__borough__iexact"), ("species", "species_id"),
+            ("zipcode", "zipcode_id"), ("borough", "zipcode__borough__iexact"), ("spc_common", "species_id"),
             ("status", "status"), ("health", "health"),
         ):
-            value = self.request.query_params.get(param)
-            if value is not None:
+            value = params.get(param, "")
+            if value:
                 queryset = queryset.filter(**{field: value})
-        adoption_open = boolean_query_param(self.request, "adoption_open")
+        adoption_open = _bool_param(request, "adoption_open")
         if adoption_open is not None:
             queryset = queryset.filter(adoption_open=adoption_open)
-        return queryset
+        if _bool_param(request, "adoptable"):
+            queryset = queryset.filter(selectors.adoptable_filter())
 
-    def perform_create(self, serializer):
+        search = params.get("search", "").strip()
+        if search:
+            queryset = queryset.annotate(tree_id_text=Cast("tree_id", CharField())).filter(
+                Q(tree_id_text__icontains=search)
+                | Q(address__icontains=search)
+                | Q(species__spc_common__icontains=search)
+                | Q(zipcode__zipcode__icontains=search)
+            )
+
+        paginator = StandardPagination()
+        page = paginator.paginate_queryset(queryset.order_by("tree_id"), request, view=self)
+        return paginator.get_paginated_response(TreeSerializer(page, many=True).data)
+
+    def post(self, request):
+        serializer = TreeSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
         try:
             with transaction.atomic():
-                serializer.save()
+                tree = serializer.save()
         except IntegrityError:
             if Tree.objects.filter(pk=serializer.validated_data["tree_id"]).exists():
-                raise ValidationError({"tree_id": ["路樹編號已存在。"]})
+                raise ValidationError({"tree_id": ["路樹編號已存在。"]}) from None
             raise
+        return Response(_tree_data(tree.pk), status=status.HTTP_201_CREATED)
 
 
 class TreeDetailView(APIView):
+    """GET 路樹詳情（含樹種、歷次案件與認養）；PATCH 編輯、DELETE 軟刪除（管理員）。"""
+
     permission_classes = [IsAuthenticated, IsAdminForWrites]
 
     def get(self, request, pk):
-        queryset = Tree.objects.select_related("zipcode", "species")
-        if request.user.role != User.Role.ADMIN:
+        from adoptions.selectors import adoptions_with_stats
+        from adoptions.serializers import adoption_data
+        from tickets.selectors import tickets_queryset
+        from tickets.serializers import ticket_data
+
+        queryset = selectors.trees_with_stats()
+        if not is_admin(request.user):
             queryset = queryset.filter(is_active=True)
-        return Response(TreeSerializer(get_object_or_404(queryset, pk=pk)).data)
+        tree = get_or_404(queryset, "找不到這棵路樹。", pk=pk)
+
+        data = dict(TreeSerializer(tree).data)
+        data["species"] = SpeciesTraitSerializer(tree.species).data if tree.species_id else None
+        tickets = tickets_queryset().filter(tree=tree).order_by("-created_at", "-ticket_id")
+        data["tickets"] = [ticket_data(t, viewer=request.user) for t in tickets]
+        adoptions = adoptions_with_stats().filter(application__tree=tree).order_by("-adopted_at", "-application_id")
+        data["adoptions"] = [adoption_data(a) for a in adoptions]
+        return Response(data)
 
     def patch(self, request, pk):
-        # Lock the same row used by deactivation, avoiding stale state overwrites.
+        # 與軟刪除鎖同一列，避免以舊資料覆寫
         with transaction.atomic():
-            tree = get_object_or_404(Tree.objects.select_for_update(), pk=pk)
+            tree = get_or_404(Tree.objects.select_for_update(), "找不到這棵路樹。", pk=pk)
             serializer = TreeSerializer(tree, data=request.data, partial=True)
             serializer.is_valid(raise_exception=True)
             serializer.save()
-            return Response(serializer.data)
+        return Response(_tree_data(pk))
+
+    def delete(self, request, pk):
+        tree = services.deactivate_tree(pk)
+        return Response({"detail": f"路樹 #{tree.tree_id} 已標示為停用"})
 
 
-class TreeDeactivateView(APIView):
+class TreeRestoreView(APIView):
     permission_classes = [IsAuthenticated, IsAdminForWrites]
 
     def post(self, request, pk):
-        return Response(TreeSerializer(deactivate_tree(pk)).data, status=status.HTTP_200_OK)
+        services.restore_tree(pk)
+        return Response(_tree_data(pk))
+
+
+class TreeDeactivateView(APIView):
+    """POST：與 DELETE 相同（保留給不方便送 DELETE 的用戶端）。"""
+
+    permission_classes = [IsAuthenticated, IsAdminForWrites]
+
+    def post(self, request, pk):
+        services.deactivate_tree(pk)
+        return Response(_tree_data(pk))

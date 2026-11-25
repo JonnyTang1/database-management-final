@@ -34,9 +34,9 @@ class ReferenceDataApiTests(TestCase):
         self.assertEqual(
             response.json(),
             [
-                {"zipcode": "00501", "borough": "Manhattan"},
-                {"zipcode": "10001", "borough": "Manhattan"},
-                {"zipcode": "11201", "borough": "Brooklyn"},
+                {"zipcode": "00501", "borough": "Manhattan", "tree_count": 0},
+                {"zipcode": "10001", "borough": "Manhattan", "tree_count": 0},
+                {"zipcode": "11201", "borough": "Brooklyn", "tree_count": 0},
             ],
         )
         filtered = self.client.get(reverse("zipcode-list"), {"borough": "manhattan"})
@@ -47,7 +47,7 @@ class ReferenceDataApiTests(TestCase):
     def test_zipcode_detail_and_missing(self):
         response = self.client.get(reverse("zipcode-detail", args=["00501"]))
         self.assertEqual(response.status_code, 200)
-        self.assertEqual(response.json(), {"zipcode": "00501", "borough": "Manhattan"})
+        self.assertEqual(response.json(), {"zipcode": "00501", "borough": "Manhattan", "tree_count": 0})
         self.assertEqual(self.client.get(reverse("zipcode-detail", args=["99999"])).status_code, 404)
 
     def test_species_list_and_case_insensitive_search(self):
@@ -58,7 +58,7 @@ class ReferenceDataApiTests(TestCase):
             [
                 {
                     "spc_common": "london planetree",
-                    "mature_height": "22.5",
+                    "mature_height": 22.5,
                     "root_aggressiveness": "medium",
                     "near_wire_ok": False,
                 },
@@ -176,7 +176,7 @@ class TreeApiTests(TestCase):
         self.assertEqual(detail.json()["spc_common"], "red maple")
         self.assertEqual(detail.json()["zipcode"], "10001")
         self.assertEqual(detail.json()["borough"], "Manhattan")
-        self.assertEqual(detail.json()["latitude"], "40.700000")
+        self.assertEqual(detail.json()["latitude"], 40.7)
         self.assertEqual(detail.json()["health"], "Good")
         self.assertFalse(detail.json()["root_stone"])
         self.assertTrue(detail.json()["adoption_open"])
@@ -185,7 +185,7 @@ class TreeApiTests(TestCase):
     def test_list_filters(self):
         for params, expected in (
             ({"zipcode": "10001"}, [1]), ({"borough": "BROOKLYN"}, [2]),
-            ({"species": "red maple"}, [1]), ({"status": "Dead"}, [2]),
+            ({"spc_common": "red maple"}, [1]), ({"status": "Dead"}, [2]),
             ({"health": "Good"}, [1]), ({"adoption_open": "false"}, [2]),
             ({"zipcode": "10001", "health": "Good", "adoption_open": "true"}, [1]),
         ):
@@ -222,7 +222,7 @@ class TreeApiTests(TestCase):
         self.assertEqual(len(one), len(many))
         print(f"\nTREE_LIST_QUERY_COUNT: one={len(one)}, many={len(many)}", flush=True)
         tree_selects = [query["sql"] for query in many.captured_queries
-                        if 'FROM "trees"' in query["sql"] and "COUNT(" not in query["sql"].upper()]
+                        if 'FROM "trees"' in query["sql"] and not query["sql"].lstrip().upper().startswith("SELECT COUNT")]
         self.assertEqual(len(tree_selects), 1)
         self.assertIn('JOIN "zipcode"', tree_selects[0])
 
@@ -279,10 +279,13 @@ class TreeApiTests(TestCase):
         self.assertIsNone(self.tree.health)
         self.assertTrue(self.tree.root_stone and self.tree.trunk_wire and self.tree.brch_light and self.tree.brch_shoe)
         self.assertFalse(self.tree.adoption_open)
-        for field, value in (("tree_id", 4), ("is_active", False), ("removed_at", "2026-01-01T00:00:00Z")):
+        response = self.client.patch(self.detail_url, {"tree_id": 4}, content_type="application/json")
+        self.assertEqual(response.status_code, 400)
+        # 前端編輯表單會把整筆 Tree（含唯讀欄位）送回；唯讀欄位一律忽略，不能藉此停用或還原路樹
+        for field, value in (("is_active", False), ("removed_at", "2026-01-01T00:00:00Z"), ("borough", "X")):
             with self.subTest(field=field):
                 response = self.client.patch(self.detail_url, {field: value}, content_type="application/json")
-                self.assertEqual(response.status_code, 400)
+                self.assertEqual(response.status_code, 200)
         self.tree.refresh_from_db()
         self.assertTrue(self.tree.is_active)
         self.assertIsNone(self.tree.removed_at)
@@ -292,8 +295,7 @@ class TreeApiTests(TestCase):
         for field, value in (
             ("zipcode", "99999"), ("spc_common", "unknown"), ("status", "unknown"), ("health", "unknown"),
             ("health", ""), ("latitude", "90.000001"), ("latitude", "-90.000001"),
-            ("longitude", "180.000001"), ("longitude", "-180.000001"), ("address", ""),
-            ("is_active", False), ("removed_at", None),
+            ("longitude", "180.000001"), ("longitude", "-180.000001"), ("address", ""), ("unknown_field", 1),
         ):
             with self.subTest(field=field, value=value):
                 response = self.client.post(self.list_url, {**self.create_data(), field: value}, content_type="application/json")
@@ -332,7 +334,11 @@ class TreeApiTests(TestCase):
         self.assertEqual(self.tree.removed_at, removed_at)
         self.assertEqual(IssueTicket.objects.get(pk=ticket.pk).tree_id, self.tree.pk)
         self.assertEqual(AdoptionApplication.objects.get(pk=application.pk).tree_id, self.tree.pk)
-        self.assertTrue(Adoption.objects.filter(pk=adoption.pk, released_at__isnull=True).exists())
+        # 進行中的認養一併結束（end_reason = tree_removed），但紀錄保留
+        adoption.refresh_from_db()
+        self.assertEqual(adoption.end_reason, "tree_removed")
+        self.assertIsNotNone(adoption.released_at)
+        self.assertFalse(self.tree.adoption_open)
         self.assertTrue(CareLog.objects.filter(pk=log.pk).exists())
         self.assertEqual(WishRequest.objects.get(pk=wish.pk).new_tree_id, self.tree.pk)
         self.client.force_login(self.user)
@@ -354,7 +360,9 @@ class TreeApiTests(TestCase):
         from django.test import RequestFactory
 
         self.client.force_login(self.admin)
-        self.assertEqual(self.client.delete(self.detail_url).status_code, 405)
+        # API 的 DELETE 為軟刪除
+        self.assertEqual(self.client.delete(self.detail_url).status_code, 200)
+        self.assertFalse(Tree.objects.get(pk=self.tree.pk).is_active)
         delete_url = reverse("admin:trees_tree_delete", args=[self.tree.pk])
         self.assertEqual(self.client.get(delete_url).status_code, 403)
         self.assertEqual(self.client.post(delete_url, {"post": "yes"}).status_code, 403)

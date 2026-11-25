@@ -17,10 +17,10 @@ export class ApiError extends Error {
 }
 
 /**
- * 後端業務 API 完成前，由 src/api/mock 接手所有請求。
- * 要改接真正的後端，在 .env 設 `VITE_USE_MOCK=0`（或啟動時加 `VITE_USE_MOCK=0 npm run dev`）。
+ * 預設連接 Django 後端；設 `VITE_USE_MOCK=1` 時改由 src/api/mock 接手所有請求，
+ * 可在沒有後端的情況下單獨展示前端（例如 `VITE_USE_MOCK=1 npm run dev`）。
  */
-export const USE_MOCK = import.meta.env.VITE_USE_MOCK !== "0";
+export const USE_MOCK = import.meta.env.VITE_USE_MOCK === "1";
 
 const SAFE_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
 
@@ -35,7 +35,7 @@ export async function apiFetch<T>(path: string, init: RequestInit = {}): Promise
   const method = (init.method ?? "GET").toUpperCase();
 
   if (USE_MOCK) {
-    // 動態載入：VITE_USE_MOCK=0 建置時，mock 與種子資料會被切成獨立 chunk 而不會載入
+    // 動態載入：未開啟 mock 建置時，mock 與種子資料會被切成獨立 chunk 而不會載入
     const { mockFetch } = await import("./mock/server");
     const res = await mockFetch(path, { ...init, method });
     if (res.status >= 400) throw new ApiError(res.status, res.data);
@@ -86,6 +86,19 @@ export interface HealthResponse {
 }
 
 export const getHealth = () => api.get<HealthResponse>("/health/");
+
+/**
+ * 上傳一張照片（multipart），回傳後端儲存的路徑，再隨表單以 photo_urls 送出。
+ * mock 模式沒有檔案儲存，改用 `uploads/<類別>/<時間戳>-<檔名>` 形式的假路徑。
+ */
+export async function uploadPhoto(file: File, category: string): Promise<string> {
+  if (USE_MOCK) return `uploads/${category}/${Date.now()}-${file.name}`;
+  const form = new FormData();
+  form.append("file", file);
+  form.append("category", category);
+  const res = await apiFetch<{ photo_url: string }>("/uploads/", { method: "POST", body: form });
+  return res.photo_url;
+}
 
 /** 將 API 錯誤轉成可顯示的訊息（DRF 的 detail 或欄位錯誤）。 */
 export function errorMessage(err: unknown): string {

@@ -23,7 +23,7 @@ from tickets.models import IssueTicket
 from trees.models import Tree
 
 from .models import Adoption, AdoptionApplication, CareLog, LogPhoto, Suspension, Violation
-from .permissions import BusinessRuleError, get_or_404, is_admin
+from core.api import BusinessRuleError, get_or_404, is_admin
 from .selectors import current_adoption_of_tree, has_suspension
 
 AUTO_REJECT_TAKEN = "此路樹已由其他申請人認養，系統自動駁回。"

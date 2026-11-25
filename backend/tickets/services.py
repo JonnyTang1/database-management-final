@@ -1,137 +1,164 @@
-"""案件流程的共用邏輯：進度判斷、照片儲存、可分派人員判斷。"""
+"""案件流程的寫入操作（業務規則都集中在這裡）。
 
-import os
-import uuid
+對應企畫書功能：
+- 1.1.2-1 新增問題回報（具名 / 匿名）      → create_report
+- 1.1.4-1 審核及分派案件                   → review_ticket / assign_ticket
+- 1.1.4-3 建立定期維護案件                 → create_scheduled
+- 1.1.3-3 / 1.1.2-5 回報維護結果           → submit_result
+- 1.1.4-2 檢查案件處理結果、確認完成       → review_result / resolve_ticket
+"""
 
-from django.core.files.storage import default_storage
-from rest_framework.exceptions import ValidationError
+from django.db import transaction
+from django.utils import timezone
+from rest_framework.exceptions import PermissionDenied
 
-from accounts.models import User, Worker
-from adoptions.models import Adoption
+from accounts.models import User, WorkerArea
+from core.api import BusinessRuleError, get_or_404
+from trees.models import Tree
 
-from .models import IssueTicket, MaintResult
-
-ALLOWED_PHOTO_EXTS = {".jpg", ".jpeg", ".png", ".gif", ".webp"}
-MAX_PHOTO_SIZE = 10 * 1024 * 1024  # 10 MB
-MAX_PHOTOS = 10
-
-# 案件處理進度（由 status / resolved_at / 分派 / 維護結果推導，不另存欄位）
-PROGRESS_LABELS = {
-    "pending_review": "待管理員審核",
-    "rejected": "不受理",
-    "awaiting_assignment": "已受理，待分派",
-    "in_progress": "處理中",
-    "result_submitted": "已回報結果，待檢查",
-    "need_more": "需補件",
-    "result_approved": "結果已通過，待確認結案",
-    "completed": "已完成",
-}
+from .models import Assignment, IssueTicket, MaintResult, ResultPhoto, TicketPhoto
+from .selectors import current_adopter, latest_assignment, latest_result, tickets_queryset
 
 
-def latest_assignment(ticket):
-    """最新一次分派（assignment_id 遞增，取最大者）；使用已 prefetch 的資料。"""
-    assignments = list(ticket.assignments.all())
-    return max(assignments, key=lambda a: a.assignment_id) if assignments else None
+def _active_tree(tree_id):
+    tree = Tree.objects.filter(pk=tree_id).first()
+    if tree is None or not tree.is_active:
+        raise BusinessRuleError("請選擇一棵有效的路樹。")
+    return tree
 
 
-def latest_result(assignment):
-    results = list(assignment.results.all())
-    return max(results, key=lambda r: r.result_id) if results else None
-
-
-def ticket_progress(ticket):
-    if ticket.status == IssueTicket.Status.REJECTED:
-        return "rejected"
-    if ticket.status == IssueTicket.Status.SUBMITTED:
-        return "pending_review"
-    if ticket.resolved_at:
-        return "completed"
-    assignment = latest_assignment(ticket)
-    if assignment is None:
-        return "awaiting_assignment"
-    result = latest_result(assignment)
-    if result is None:
-        return "in_progress"
-    return {
-        MaintResult.Status.PENDING: "result_submitted",
-        MaintResult.Status.NEED_MORE: "need_more",
-        MaintResult.Status.APPROVED: "result_approved",
-    }[result.status]
-
-
-def validate_photos(files):
-    if len(files) > MAX_PHOTOS:
-        raise ValidationError({"photos": f"最多上傳 {MAX_PHOTOS} 張圖片"})
-    for f in files:
-        ext = os.path.splitext(f.name)[1].lower()
-        if ext not in ALLOWED_PHOTO_EXTS:
-            raise ValidationError({"photos": f"不支援的檔案格式：{f.name}（僅接受 jpg / jpeg / png / gif / webp）"})
-        if f.size > MAX_PHOTO_SIZE:
-            raise ValidationError({"photos": f"檔案過大：{f.name}（上限 10 MB）"})
-
-
-def save_photos(files, folder, saved_names):
-    """儲存上傳的圖片並回傳 URL 清單；saved_names 收集已存檔名，供交易失敗時清除。"""
-    urls = []
-    for f in files:
-        ext = os.path.splitext(f.name)[1].lower()
-        name = default_storage.save(f"{folder}/{uuid.uuid4().hex}{ext}", f)
-        saved_names.append(name)
-        urls.append(default_storage.url(name))
-    return urls
-
-
-def delete_saved(saved_names):
-    for name in saved_names:
-        try:
-            default_storage.delete(name)
-        except OSError:
-            pass
-
-
-def current_adopters(tree_id):
-    """目前認養該樹的使用者（認養關係尚未結束）。"""
-    adoptions = Adoption.objects.filter(application__tree_id=tree_id, released_at__isnull=True).select_related(
-        "application__user"
+@transaction.atomic
+def create_report(*, user, tree_id, issue_type, description=None, photo_urls=(), anonymous=False):
+    tree = _active_tree(tree_id)
+    ticket = IssueTicket.objects.create(
+        tree=tree,
+        ticket_type=IssueTicket.TicketType.REPORT,
+        issue_type=issue_type,
+        description=(description or "").strip() or None,
+        # 匿名回報不與使用者建立關聯，回報人無法查詢後續進度
+        reporter=None if anonymous else user,
     )
-    return [a.application.user for a in adoptions]
+    TicketPhoto.objects.bulk_create([TicketPhoto(ticket=ticket, photo_url=url) for url in photo_urls])
+    return ticket
 
 
-def eligible_assignee_error(ticket, user):
-    """回傳不可分派的原因；可分派則回傳 None。處理人員須為維護人員或該樹目前的認養人。"""
+@transaction.atomic
+def create_scheduled(*, admin, tree_id, issue_type="", description=None):
+    """定期維護：僅適用於沒有認養人的樹；reporter 為 NULL，由管理員建立故直接受理。"""
+    tree = _active_tree(tree_id)
+    if current_adopter(tree.pk) is not None:
+        raise BusinessRuleError("這棵樹已有認養人，定期維護案件僅適用於無認養人的路樹。")
+    now = timezone.now()
+    return IssueTicket.objects.create(
+        tree=tree,
+        ticket_type=IssueTicket.TicketType.SCHEDULED,
+        issue_type=issue_type or "定期維護",
+        description=(description or "").strip() or None,
+        reporter=None,
+        created_at=now,
+        status=IssueTicket.Status.ACCEPTED,
+        accepted_by=admin,
+        accepted_at=now,
+    )
+
+
+@transaction.atomic
+def review_ticket(*, admin, ticket_id, action):
+    ticket = get_or_404(IssueTicket.objects.select_for_update(), "找不到這筆案件。", pk=ticket_id)
+    if ticket.status != IssueTicket.Status.SUBMITTED:
+        raise BusinessRuleError("這筆案件已經審核過了。")
+    ticket.status = IssueTicket.Status.ACCEPTED if action == "accept" else IssueTicket.Status.REJECTED
+    ticket.accepted_by = admin
+    ticket.accepted_at = timezone.now()
+    ticket.save(update_fields=["status", "accepted_by", "accepted_at"])
+    return ticket
+
+
+def assignee_error(ticket, user):
+    """回傳不可分派的原因；可分派則回傳 None。
+
+    處理人員須為服務範圍涵蓋該樹郵遞區號的維護人員（企畫書 1.1.3-1：案件分派以維護範圍為依據），
+    或該樹目前的認養人（企畫書 1.1.2-5：認養樹木的案件優先交由認養人處理）。
+    """
     if not user.is_active:
-        return "該使用者帳號已停用"
+        return "該使用者帳號已停用。"
     if user.role == User.Role.WORKER:
-        if not Worker.objects.filter(user=user).exists():
-            return "該維護人員尚未建立維護人員資料（WORKER）"
+        if not WorkerArea.objects.filter(user_id=user.pk, zipcode_id=ticket.tree.zipcode_id).exists():
+            return f"該維護人員的服務範圍不包含郵遞區號 {ticket.tree.zipcode_id}。"
         return None
-    if any(u.user_id == user.user_id for u in current_adopters(ticket.tree_id)):
+    adopter = current_adopter(ticket.tree_id)
+    if adopter is not None and adopter.pk == user.pk:
         return None
-    return "處理人員須為維護人員，或該路樹目前的認養人"
+    return "處理人員須為服務範圍涵蓋該路樹的維護人員，或該路樹目前的認養人。"
 
 
-def open_assignment_count_map(user_ids):
-    """各人員目前手上未結案的分派數（僅計算各案件最新一次分派）。"""
-    tickets = IssueTicket.objects.filter(
-        status=IssueTicket.Status.ACCEPTED, resolved_at__isnull=True, assignments__assignee_id__in=user_ids
-    ).prefetch_related("assignments")
-    counts = {uid: 0 for uid in user_ids}
-    for t in tickets.distinct():
-        a = latest_assignment(t)
-        if a and a.assignee_id in counts:
-            counts[a.assignee_id] += 1
-    return counts
+@transaction.atomic
+def assign_ticket(*, admin, ticket_id, assignee_id, due_date):
+    ticket = get_or_404(IssueTicket.objects.select_for_update().select_related("tree"), "找不到這筆案件。", pk=ticket_id)
+    if ticket.status != IssueTicket.Status.ACCEPTED:
+        raise BusinessRuleError("只有已受理的案件可以分派。")
+    if ticket.resolved_at is not None:
+        raise BusinessRuleError("案件已結案，無法再分派。")
+    assignee = User.objects.filter(pk=assignee_id).first()
+    if assignee is None:
+        raise BusinessRuleError("請選擇處理人員。")
+    error = assignee_error(ticket, assignee)
+    if error:
+        raise BusinessRuleError(error)
+    return Assignment.objects.create(ticket=ticket, assignee=assignee, assigned_by=admin, due_date=due_date)
 
 
-def workers_covering(zipcode):
-    return (
-        User.objects.filter(
-            role=User.Role.WORKER,
-            account_status=User.AccountStatus.ACTIVE,
-            worker_profile__areas__zipcode_id=zipcode,
-        )
-        .select_related("worker_profile")
-        .distinct()
-        .order_by("user_id")
+@transaction.atomic
+def resolve_ticket(*, ticket_id):
+    get_or_404(IssueTicket.objects.select_for_update(), "找不到這筆案件。", pk=ticket_id)
+    ticket = tickets_queryset().get(pk=ticket_id)
+    if ticket.status != IssueTicket.Status.ACCEPTED:
+        raise BusinessRuleError("只有已受理的案件可以結案。")
+    if ticket.resolved_at is not None:
+        raise BusinessRuleError("案件已結案。")
+    assignment = latest_assignment(ticket)
+    result = latest_result(assignment) if assignment else None
+    if result is None or result.status != MaintResult.Status.APPROVED:
+        raise BusinessRuleError("尚無通過檢查的維護結果，無法結案。")
+    ticket.resolved_at = timezone.now()
+    ticket.save(update_fields=["resolved_at"])
+    return ticket
+
+
+@transaction.atomic
+def submit_result(*, user, assignment_id, work_date, content, note=None, photo_urls=()):
+    assignment = get_or_404(Assignment.objects.select_related("ticket"), "找不到這筆分派。", pk=assignment_id)
+    if assignment.assignee_id != user.pk:
+        raise PermissionDenied("只能回報分派給自己的案件。")
+    ticket = IssueTicket.objects.select_for_update().get(pk=assignment.ticket_id)
+    if ticket.status != IssueTicket.Status.ACCEPTED or ticket.resolved_at is not None:
+        raise BusinessRuleError("案件已結案或非處理中，無法回報結果。")
+    latest_id = ticket.assignments.order_by("-assignment_id").values_list("assignment_id", flat=True)[0]
+    if latest_id != assignment.assignment_id:
+        raise BusinessRuleError("此案件已重新分派給其他人員，本分派不能再回報結果。")
+    last = assignment.results.order_by("-result_id").first()
+    if last is not None and last.status == MaintResult.Status.PENDING:
+        raise BusinessRuleError("已有待檢查的結果，請等待管理員檢查後再補件。")
+    if last is not None and last.status == MaintResult.Status.APPROVED:
+        raise BusinessRuleError("維護結果已通過檢查，不需再回報。")
+    if work_date < timezone.localtime(assignment.assigned_at).date():
+        raise BusinessRuleError("維護日期不可早於分派日期。")
+
+    result = MaintResult.objects.create(
+        assignment=assignment, work_date=work_date, content=content, note=(note or "").strip() or None
     )
+    ResultPhoto.objects.bulk_create([ResultPhoto(result=result, photo_url=url) for url in photo_urls])
+    return result
 
+
+@transaction.atomic
+def review_result(*, admin, result_id, status, review_comment=None):
+    result = get_or_404(MaintResult.objects.select_for_update(), "找不到這筆維護結果。", pk=result_id)
+    if result.status != MaintResult.Status.PENDING:
+        raise BusinessRuleError("此結果已檢查過。")
+    result.status = status
+    result.review_comment = (review_comment or "").strip() or None
+    result.reviewed_by = admin
+    result.reviewed_at = timezone.now()
+    result.save(update_fields=["status", "review_comment", "reviewed_by", "reviewed_at"])
+    return result

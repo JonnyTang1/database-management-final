@@ -47,7 +47,7 @@ services:
       context: .
       dockerfile: nginx/Dockerfile
       args:
-        VITE_USE_MOCK: ${VITE_USE_MOCK:-1}
+        VITE_USE_MOCK: ${VITE_USE_MOCK:-0}
     restart: unless-stopped
     environment:
       NGINX_CLIENT_MAX_BODY_SIZE: ${NGINX_CLIENT_MAX_BODY_SIZE:-20m}

@@ -1,4 +1,6 @@
-import { useEffect, useRef, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+
+import { errorMessage, uploadPhoto } from "../api/client";
 
 import type { Tone } from "../api/types";
 
@@ -291,8 +293,8 @@ export function Modal({
  * 照片欄位。
  *
  * 資料字典中照片以 VARCHAR(255) 的路徑儲存（TICKET_PHOTO / RESULT_PHOTO /
- * LOG_PHOTO），實際檔案上傳需由後端提供 multipart 端點；這裡先讓使用者選檔，
- * 以 `uploads/<區間>/<檔名>` 的形式產生路徑並在送出時一併傳給 API。
+ * LOG_PHOTO）。選檔後立即呼叫 `POST /api/uploads/` 上傳，取得的路徑在送出表單時
+ * 以 photo_urls 一併傳給 API。
  */
 export function PhotoInput({
   prefix,
@@ -305,21 +307,40 @@ export function PhotoInput({
   onChange: (value: string[]) => void;
   max?: number;
 }) {
+  const [uploading, setUploading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function onFiles(files: File[]) {
+    setError(null);
+    setUploading(true);
+    try {
+      const urls: string[] = [];
+      for (const file of files.slice(0, Math.max(0, max - value.length))) {
+        urls.push(await uploadPhoto(file, prefix));
+      }
+      onChange([...value, ...urls].slice(0, max));
+    } catch (err) {
+      setError(errorMessage(err));
+    } finally {
+      setUploading(false);
+    }
+  }
+
   return (
     <div className="photo-input">
       <div className="photo-input-row">
-        <label className="btn small">
-          選擇照片
+        <label className={`btn small${uploading || value.length >= max ? " disabled" : ""}`}>
+          {uploading ? "上傳中…" : "選擇照片"}
           <input
             type="file"
-            accept="image/*"
+            accept="image/jpeg,image/png,image/gif,image/webp"
             multiple
             hidden
+            disabled={uploading || value.length >= max}
             onChange={(e) => {
               const files = [...(e.target.files ?? [])];
-              const names = files.map((f) => `uploads/${prefix}/${Date.now()}-${f.name}`);
-              onChange([...value, ...names].slice(0, max));
               e.target.value = "";
+              void onFiles(files);
             }}
           />
         </label>
@@ -327,6 +348,7 @@ export function PhotoInput({
           最多 {max} 張（{value.length}/{max}）
         </span>
       </div>
+      {error && <p className="error small">{error}</p>}
       {value.length > 0 && (
         <ul className="photo-list">
           {value.map((url) => (
@@ -345,6 +367,11 @@ export function PhotoInput({
   );
 }
 
+/** 後端實際提供的檔案（/media/...）可直接顯示；mock 的假路徑只顯示檔名。 */
+function isServedUrl(url: string): boolean {
+  return url.startsWith("/media/") || /^https?:\/\//.test(url);
+}
+
 /** 顯示已儲存的照片路徑。 */
 export function PhotoGrid({ photos, label = "照片" }: { photos: string[]; label?: string }) {
   if (!photos.length) return null;
@@ -356,10 +383,18 @@ export function PhotoGrid({ photos, label = "照片" }: { photos: string[]; labe
       <ul>
         {photos.map((url) => (
           <li key={url} title={url}>
-            <span className="photo-thumb" aria-hidden="true">
-              🖼
-            </span>
-            {url.split("/").pop()}
+            {isServedUrl(url) ? (
+              <a href={url} target="_blank" rel="noreferrer">
+                <img className="photo-img" src={url} alt={url.split("/").pop()} loading="lazy" />
+              </a>
+            ) : (
+              <>
+                <span className="photo-thumb" aria-hidden="true">
+                  🖼
+                </span>
+                {url.split("/").pop()}
+              </>
+            )}
           </li>
         ))}
       </ul>

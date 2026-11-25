@@ -349,6 +349,8 @@ export interface AssignmentTask extends Assignment {
   latest_status: MaintResultStatus | null;
   /** 案件是否已由管理員確認完成 */
   resolved: boolean;
+  /** 案件已改派給其他人員，本分派不能再回報結果（列在「已完成」） */
+  superseded?: boolean;
 }
 
 export interface MaintResult {

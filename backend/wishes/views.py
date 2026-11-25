@@ -6,8 +6,7 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from adoptions.permissions import IsBusinessAdmin, IsWorker, flag, get_or_404, is_admin
-from adoptions.views import paginated, status_filter, validated
+from core.api import IsBusinessAdmin, IsWorker, flag, get_or_404, is_admin, paginated, status_filter, validated
 
 from . import services
 from .models import WishRequest

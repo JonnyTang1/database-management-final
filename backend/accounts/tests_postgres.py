@@ -181,8 +181,8 @@ class PostgreSQLIntegrationTests(TransactionTestCase):
 
         with patch.object(WorkerAreaUpdateSerializer, "is_valid", new=gated_validation):
             results = self.run_competing_requests(
-                self.admin, "put", reverse("worker-areas", args=[self.worker_user.pk]), {"zipcodes": ["11201"]},
-                self.worker_user, "put", reverse("worker-me-areas"), {"zipcodes": ["10001"]}, locked, release,
+                self.admin, "put", reverse("worker-area", args=[self.worker_user.pk]), {"zipcodes": ["11201"]},
+                self.worker_user, "put", reverse("my-area"), {"zipcodes": ["10001"]}, locked, release,
             )
         self.assertEqual(results, {"first": 200, "second": 403})
         self.worker.refresh_from_db()
@@ -195,7 +195,7 @@ class PostgreSQLIntegrationTests(TransactionTestCase):
         original = Tree.save
 
         def gated_save(tree, *args, **kwargs):
-            if threading.current_thread().name == "unit5-first" and kwargs.get("update_fields") == ["is_active", "removed_at"]:
+            if threading.current_thread().name == "unit5-first" and kwargs.get("update_fields") == ["is_active", "removed_at", "adoption_open"]:
                 locked.set()
                 if not release.wait(15):
                     raise TimeoutError("tree test gate timed out")

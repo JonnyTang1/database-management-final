@@ -15,7 +15,7 @@ from django.utils import timezone
 from rest_framework.exceptions import PermissionDenied
 
 from accounts.models import User, Worker, WorkerArea
-from adoptions.permissions import BusinessRuleError, get_or_404
+from core.api import BusinessRuleError, get_or_404
 from trees.models import SpeciesTrait, Tree, Zipcode
 
 from .models import WishRequest

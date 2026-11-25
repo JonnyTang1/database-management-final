@@ -4,59 +4,19 @@ from collections import defaultdict
 
 from django.db.models import Case, IntegerField, Value, When
 from rest_framework import status
-from rest_framework.exceptions import PermissionDenied, ValidationError
-from rest_framework.pagination import PageNumberPagination
+from rest_framework.exceptions import PermissionDenied
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from . import selectors, services
 from .models import Adoption, AdoptionApplication, CareLog, LogPhoto, Suspension, Violation
-from .permissions import IsBusinessAdmin, flag, get_or_404, is_admin
+from core.api import IsBusinessAdmin, flag, get_or_404, int_param, is_admin, paginated, status_filter, validated
 from .serializers import (
     ApplicationCreateSerializer, CareLogCreateSerializer, CareLogReviewSerializer, ReviewSerializer,
     SuspensionCreateSerializer, ViolationCreateSerializer, adopter_data, adoption_data, application_data,
     care_log_data, suspension_data, violation_data,
 )
-
-
-class StandardPagination(PageNumberPagination):
-    """與 mock 相同：{count, next, previous, results}，預設每頁 20 筆。"""
-
-    page_size = 20
-    page_size_query_param = "page_size"
-    max_page_size = 100
-
-
-def paginated(request, view, queryset, to_data):
-    paginator = StandardPagination()
-    page = paginator.paginate_queryset(queryset, request, view=view)
-    return paginator.get_paginated_response(to_data(page))
-
-
-def int_param(request, name):
-    value = request.query_params.get(name)
-    if value in (None, ""):
-        return None
-    try:
-        return int(value)
-    except ValueError:
-        raise ValidationError({name: ["請輸入整數。"]}) from None
-
-
-def validated(serializer_class, request):
-    serializer = serializer_class(data=request.data)
-    serializer.is_valid(raise_exception=True)
-    return serializer.validated_data
-
-
-def status_filter(request, queryset, choices):
-    value = request.query_params.get("status", "")
-    if value:
-        if value not in choices:
-            raise ValidationError({"status": [f"不支援的狀態：{value}"]})
-        queryset = queryset.filter(status=value)
-    return queryset
 
 
 # ---------------------------------------------------------------- 認養申請

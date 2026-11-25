@@ -16,6 +16,7 @@ export default defineConfig({
       "/api": { target: backend, changeOrigin: false },
       "/admin": { target: backend, changeOrigin: false },
       "/static": { target: backend, changeOrigin: false },
+      "/media": { target: backend, changeOrigin: false },
     },
   },
 });

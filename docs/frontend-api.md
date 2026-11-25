@@ -1,12 +1,29 @@
-# 前端所需的後端 API 規格
+# 前後端 API 規格
 
-前端（`frontend/`）已完整實作，目前由內建的 mock API 提供資料。
-後端只要依本文件實作下列端點，把 `VITE_USE_MOCK` 設為 `0`，前端即可直接接上，不需任何改動。
+本文件是前端（`frontend/`）與 Django 後端（`backend/`）之間的介面契約，下列端點後端皆已實作。
+前端預設連接後端；設 `VITE_USE_MOCK=1` 時改由內建的 mock API 提供相同行為，可在沒有後端時展示。
 
 - 型別定義（請求 / 回應欄位）：`frontend/src/api/types.ts`
 - 端點對照（路徑與方法）：`frontend/src/api/endpoints.ts`
 - 行為參考（權限、狀態轉換、衍生欄位計算）：`frontend/src/api/mock/server.ts`
-- 測試資料：`frontend/src/api/mock/data.ts`（欄位與資料字典一致，可直接當 fixture）
+- 測試資料：`frontend/src/api/mock/data.ts`；後端以 `python manage.py seed_demo` 載入同一份資料
+  （`backend/core/fixtures/demo_data.json`），`backend/core/tests_api.py` 以此確認儀表板數字與 mock 一致
+
+### 整合時統一的規則
+
+四個開發分支合併時，以下行為在各分支間原本不一致，統一如下（mock 也已同步）：
+
+| 項目 | 統一後的規則 |
+|---|---|
+| 路徑前綴 | 每個 app 掛在自己的前綴下：`/api/accounts/`、`/api/trees/`、`/api/tickets/`（含 `assignments/`、`results/`）、`/api/adoptions/`、`/api/wishes/` |
+| 照片 | 先 `POST /api/uploads/` 取得 `photo_url`，表單再以 `photo_urls` 陣列送出（JSON），不在各表單內直接 multipart 上傳 |
+| 回報問題 | 須登入；`anonymous: true` 時 `reporter_id` 存 NULL |
+| 申請認養 | 僅限 `role = general`（企畫書 1.1.2-3）；其他角色回 403，前端只對一般使用者顯示「申請認養」 |
+| 分派處理人員 | 維護人員的服務範圍須涵蓋該樹郵遞區號（企畫書 1.1.3-1），或為該樹目前的認養人；否則 400 |
+| 結案 | 最新一次分派的最新維護結果須為 `approved` |
+| 路樹軟刪除 | 同時結束進行中的認養（`end_reason = tree_removed`）、駁回審核中的申請、關閉開放認養 |
+| 路樹編輯 | PATCH 可整筆送回 `Tree`，唯讀 / 衍生欄位（`is_active`、`borough`…）一律忽略；`tree_id` 不可修改 |
+| 未登入 | Django session 驗證下回 403（前端不依賴 401 與 403 的差別） |
 
 ---
 
@@ -21,7 +38,7 @@
 | 小數 | `latitude` / `longitude` / `mature_height` 以 **數字** 回傳，請設定 `REST_FRAMEWORK = {"COERCE_DECIMAL_TO_STRING": False}` |
 | 分頁 | DRF `PageNumberPagination`：`{count, next, previous, results}`，查詢參數 `page`、`page_size` |
 | 錯誤 | 非 2xx 時回 `{"detail": "中文錯誤訊息"}`；前端會直接顯示這段文字給使用者 |
-| 權限 | 未登入 401、角色不符 403、找不到資料 404、驗證失敗 400 |
+| 權限 | 未登入或角色不符 403、找不到資料 404、驗證失敗 400 |
 
 ### 顯示用欄位
 
@@ -307,32 +324,20 @@ mock 以「最近的一棵既有路樹」近似，後端可改用實際的 GIS �
 
 ## 13. 照片上傳
 
-目前前端在 `PhotoInput` 元件中讓使用者選檔，並產生 `uploads/<類別>/<時間戳>-<檔名>` 形式的路徑字串，
-隨表單一起送出（對應資料字典中 `photo_url VARCHAR(255)`）。
-
-實際要能上傳檔案時，後端需提供一個 multipart 端點，例如：
-
 ```
-POST /api/uploads/   (multipart/form-data, field: file)
-→ 200 {"photo_url": "uploads/tickets/2026/11/abc123.jpg"}
+POST /api/uploads/   (multipart/form-data, fields: file, category = tickets | results | logs)
+→ 200 {"photo_url": "/media/uploads/tickets/2026/11/<uuid>.jpg"}
 ```
 
-前端只需要改 `frontend/src/components/ui.tsx` 的 `PhotoInput`：選檔後先打這個端點，
-再把回傳的 `photo_url` 放進表單狀態，其餘流程完全不變。
+接受 jpg / jpeg / png / gif / webp，單檔上限 10 MB。前端的 `PhotoInput` 選檔後立即上傳，
+再把回傳的 `photo_url` 放進表單的 `photo_urls`；`PhotoGrid` 對 `/media/` 開頭的路徑直接顯示縮圖。
+正式環境由 nginx 的 `/media/` 提供檔案，開發模式由 Django（DEBUG）與 Vite 代理提供。
 
----
+## 14. 驗證方式
 
-## 14. 建議的實作順序
+```bash
+cd backend && DJANGO_USE_SQLITE=1 DJANGO_DEBUG=1 python manage.py test
+```
 
-對照前端頁面，由影響面最大的開始：
-
-1. `/api/trees/`、`/api/trees/<id>/`、`/api/trees/zipcodes/`、`/api/trees/species/` — 路樹查詢與詳情，也是其他頁面的下拉來源
-2. `/api/tickets/` 系列 — 回報、我的案件、案件審核與分派
-3. `/api/tickets/assignments/mine/`、`/api/tickets/results/` — 待辦工作與結果檢查
-4. `/api/adoptions/` 系列 — 認養申請、日誌、積分、違規、停權
-5. `/api/wishes/` 系列
-6. `/api/accounts/` 系列
-7. `/api/dashboard/` — 彙總，最後做
-
-每做完一組，就可以把 `VITE_USE_MOCK=0` 開起來逐頁對照。
-也可以在 `frontend/src/api/client.ts` 裡依路徑做部分切換，混用真實 API 與 mock。
+各 app 的 `tests*.py` 涵蓋本文件的權限與狀態轉換；`core/tests_api.py` 載入 `seed_demo` 後，
+比對儀表板數字與前端 mock 對同一份資料計算出的結果。

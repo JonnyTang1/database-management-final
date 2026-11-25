@@ -1380,6 +1380,24 @@ a.metric:hover {
   font-size: 0.85rem;
 }
 
+.photo-grid li:has(.photo-img) {
+  padding: 2px;
+}
+
+.photo-img {
+  display: block;
+  width: 96px;
+  height: 72px;
+  object-fit: cover;
+  border-radius: calc(var(--r-sm) - 2px);
+}
+
+.btn.disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+  pointer-events: none;
+}
+
 /* ---------------------------------------------------------------- 12. 登入頁 */
 
 .login-screen {

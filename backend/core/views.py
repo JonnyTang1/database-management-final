@@ -47,6 +47,8 @@ def _user_payload(user):
         "name": user.name,
         "email": user.email,
         "role": user.role,
+        "account_status": user.account_status,
+        "last_login": user.last_login,
         "is_staff": user.is_staff,
     }
 
@@ -59,6 +61,7 @@ class MeView(APIView):
     def get(self, request):
         user = request.user
         return Response({"user": _user_payload(user) if user.is_authenticated else None})
+
 
 
 @method_decorator(csrf_protect, name="dispatch")

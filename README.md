@@ -7,10 +7,10 @@
 目前狀態：
 
 - **資料層**：資料字典中的 18 個資料表（Django models + migrations + 資料後台）
-- **前端**：三種角色的功能頁面已完整實作（見下方「前端」）
-- **後端業務 API**：待實作；規格見 [`docs/frontend-api.md`](docs/frontend-api.md)
+- **後端業務 API**：企畫書 1.1 節的全部功能，端點與格式依 [`docs/frontend-api.md`](docs/frontend-api.md)
+- **前端**：三種角色的功能頁面（見下方「前端」），預設直接連接後端
 
-後端業務 API 完成前，前端以內建的 mock API 提供資料，可獨立執行與展示。
+前端仍保留內建的 mock API（`VITE_USE_MOCK=1`），可在沒有後端時單獨展示。
 
 ## 架構
 
@@ -56,7 +56,27 @@ Django runserver 自動重載 + Vite HMR：
 docker compose -f docker-compose.yml -f docker-compose.dev.yml up --build
 ```
 
-前端：<http://localhost:5173>（Vite 會把 `/api`、`/admin`、`/static` 代理到 Django）。
+前端：<http://localhost:5173>（Vite 會把 `/api`、`/admin`、`/static`、`/media` 代理到 Django）。
+
+### 載入示範資料
+
+與前端 mock 模式相同的一組資料（8 位使用者、25 棵路樹，涵蓋全部 18 個資料表），
+時間會平移到今天，讓「逾期」、「3 天前提交」等相對關係維持不變：
+
+```bash
+docker compose exec web python manage.py seed_demo           # 資料庫沒有路樹時才載入
+docker compose exec web python manage.py seed_demo --flush   # 清除所有使用者與業務資料後重新載入
+```
+
+| 帳號 | 角色 |
+|---|---|
+| `ming@example.com` | 一般使用者（有認養樹木、有待辦） |
+| `yijun@example.com` | 一般使用者（回報人） |
+| `zhihao@example.com` | 維護人員（自行設定範圍） |
+| `meiling@example.com` | 維護人員（範圍由管理員指定並鎖定） |
+| `admin@example.com` | 管理員 |
+
+密碼皆為 `demo1234`。開發模式（Vite）的登入頁會列出這些帳號，點一下即可登入；正式建置不顯示。
 
 ### 執行測試
 
@@ -72,12 +92,19 @@ cd backend && pip install -r requirements.txt && DJANGO_USE_SQLITE=1 DJANGO_DEBU
 
 ## API
 
-| 端點 | 說明 |
-|---|---|
-| `GET /api/health/` | 健康檢查（含資料庫連線） |
-| `GET /api/csrf/` | 設定 CSRF cookie |
-| `GET /api/auth/me/`、`POST /api/auth/login/ {email, password}`、`POST /api/auth/logout/` | 登入狀態（Django session） |
-| `/api/tickets/…`、`/api/assignments/…`、`/api/results/…` | 問題回報、案件分派、維護結果（測試清單見 [docs/tickets_api.md](docs/tickets_api.md)） |
+完整規格（請求 / 回應欄位、權限、商業規則）見 [`docs/frontend-api.md`](docs/frontend-api.md)；
+前端的 `frontend/src/api/endpoints.ts` 與 `types.ts` 是同一份契約的 TypeScript 版本。
+
+| 前綴 | 程式 | 內容 |
+|---|---|---|
+| `/api/health/`、`/api/csrf/`、`/api/auth/…` | `core/` | 健康檢查、CSRF、登入 / 登出（Django session） |
+| `/api/dashboard/` | `core/dashboard.py` | 首頁統計（依角色） |
+| `/api/uploads/` | `core/uploads.py` | 上傳照片，回傳 `photo_url` |
+| `/api/accounts/…` | `accounts/` | 維護人員清單、服務範圍（自行設定 / 管理員指定並鎖定 / 解除鎖定） |
+| `/api/trees/…` | `trees/` | 郵遞區號、樹種、路樹查詢與管理（軟刪除 / 還原） |
+| `/api/tickets/…` | `tickets/` | 問題回報（具名 / 匿名）、定期維護、審核、分派、維護結果與檢查、結案 |
+
+### 認養（`/api/adoptions/`）
 
 ### 認養（`/api/adoptions/`）
 
@@ -109,7 +136,7 @@ cd backend && pip install -r requirements.txt && DJANGO_USE_SQLITE=1 DJANGO_DEBU
 | `POST <id>/assign/` `{worker_id}` | 管理員 | 指定種植人員，許願地點須在其服務範圍（WORKER_AREA）內 |
 | `POST <id>/plant/` `{tree_id, zipcode, address?, latitude?, longitude?}` | 負責的維護人員 | 回報完成種植：新增 TREES 一筆並標示為 planted |
 
-錯誤一律回傳 `{"detail": "..."}`（400 業務規則、403 權限、404 找不到）或欄位錯誤 `{"欄位": ["..."]}`。
+錯誤一律回傳 `{"detail": "..."}`（400 業務規則、403 未登入或權限不足、404 找不到）或欄位錯誤 `{"欄位": ["..."]}`。
 
 ## 前端
 
@@ -138,37 +165,30 @@ cd backend && pip install -r requirements.txt && DJANGO_USE_SQLITE=1 DJANGO_DEBU
 > SPA 的管理頁面放在 `/manage/`，不是 `/admin/`：nginx 會把 `/admin/` 全部轉給 Django，
 > 該路徑留給 Django 的資料後台。
 
-### 示範資料模式
+### 示範資料模式（不需要後端）
 
-`VITE_USE_MOCK=1`（預設）時，所有 `/api/...` 請求由 `frontend/src/api/mock/` 接手，
-不需要後端就能跑完整流程。登入頁會列出示範帳號，點一下即可登入：
+`VITE_USE_MOCK=1` 時，所有 `/api/...` 請求由 `frontend/src/api/mock/` 接手，資料與 `seed_demo` 相同，
+存在記憶體中、重新整理頁面即還原：
 
-| 帳號 | 角色 |
-|---|---|
-| `ming@example.com` | 一般使用者（有認養樹木、有待辦） |
-| `yijun@example.com` | 一般使用者（回報人） |
-| `zhihao@example.com` | 維護人員（自行設定範圍） |
-| `meiling@example.com` | 維護人員（範圍由管理員指定並鎖定） |
-| `admin@example.com` | 管理員 |
+```bash
+cd frontend && VITE_USE_MOCK=1 npm run dev
+```
 
-密碼皆為 `demo1234`。資料存在記憶體中，重新整理頁面即還原。
+預設（`VITE_USE_MOCK=0`）連接 Django 後端，mock 會被切成獨立 chunk 而不會載入。
 
-後端業務 API 完成後，把 `.env` 的 `VITE_USE_MOCK` 改成 `0` 重新建置即可；
-mock 會被切成獨立 chunk，設為 `0` 時完全不會載入。
-
-### 給後端的介面契約
+### 前後端介面契約
 
 - [`docs/frontend-api.md`](docs/frontend-api.md)：所有端點的路徑、請求 / 回應格式與商業規則
 - `frontend/src/api/types.ts`：資料字典對應的 TypeScript 型別
 - `frontend/src/api/endpoints.ts`：端點與方法一覽
-- `frontend/src/api/mock/server.ts`：各端點應有的行為（權限、狀態轉換、衍生欄位計算）
+- `frontend/src/api/mock/server.ts`：與後端相同的行為，供沒有後端時展示
 
 ## 目錄結構
 
 ```
 backend/
   config/           Django 設定、URL
-  core/             健康檢查、登入 / 登出 API、資料後台登入導向
+  core/             健康檢查、登入 / 登出、儀表板、照片上傳、共用 API 工具（api.py）、seed_demo
   accounts/         USERS（自訂使用者模型，以 email 登入）、WORKER、WORKER_AREA
   trees/            ZIPCODE、SPECIES_TRAIT、TREES
   tickets/          ISSUE_TICKET、TICKET_PHOTO、ASSIGNMENT、MAINT_RESULT、RESULT_PHOTO

@@ -1,5 +1,7 @@
 from django.urls import path
 
+from .dashboard import DashboardView
+from .uploads import UploadView
 from .views import CsrfView, HealthView, LoginView, LogoutView, MeView
 
 urlpatterns = [
@@ -8,4 +10,6 @@ urlpatterns = [
     path("auth/me/", MeView.as_view(), name="auth-me"),
     path("auth/login/", LoginView.as_view(), name="auth-login"),
     path("auth/logout/", LogoutView.as_view(), name="auth-logout"),
+    path("dashboard/", DashboardView.as_view(), name="dashboard"),
+    path("uploads/", UploadView.as_view(), name="upload"),
 ]

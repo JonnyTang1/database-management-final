@@ -28,7 +28,7 @@ class WorkerAdminDeletionTests(TestCase):
 
     def setUp(self):
         self.client.force_login(self.admin)
-        self.area_url = reverse("worker-areas", args=[self.user.pk])
+        self.area_url = reverse("worker-area", args=[self.user.pk])
         response = self.client.put(self.area_url, {"zipcodes": ["10001"]}, content_type="application/json")
         self.assertEqual(response.status_code, 200)
         self.worker.refresh_from_db()
@@ -92,7 +92,7 @@ class WorkerAdminDeletionTests(TestCase):
         response = self.client.put(self.area_url, {"zipcodes": ["11201"]}, content_type="application/json")
         self.assertEqual(response.status_code, 200)
         self.client.force_login(self.user)
-        response = self.client.put(reverse("worker-me-areas"), {"zipcodes": ["10001"]},
+        response = self.client.put(reverse("my-area"), {"zipcodes": ["10001"]},
                                    content_type="application/json")
         self.assertEqual(response.status_code, 403)
         self.worker.refresh_from_db()
@@ -155,9 +155,13 @@ class UserAuthenticationAndPermissionTests(TestCase):
             "name": self.general.name,
             "email": self.general.email,
             "role": "general",
+            "account_status": "active",
             "is_staff": False,
         }
         self.assertEqual(response.status_code, 200)
+        self.general.refresh_from_db()
+        expected_user["last_login"] = response.json()["user"]["last_login"]
+        self.assertIsNotNone(expected_user["last_login"])
         self.assertEqual(response.json(), {"user": expected_user})
         self.assertEqual(self.client.get("/api/auth/me/").json(), {"user": expected_user})
         self.assertEqual(self.client.post("/api/auth/logout/").json(), {"user": None})
@@ -268,10 +272,10 @@ class WorkerAreaApiTests(TestCase):
 
     def setUp(self):
         self.client.force_login(self.user)
-        self.my_info = reverse("worker-me")
-        self.my_areas = reverse("worker-me-areas")
+        self.my_info = reverse("my-area")
+        self.my_areas = reverse("my-area")
         self.worker_info = reverse("worker-detail", args=[self.user.pk])
-        self.worker_areas = reverse("worker-areas", args=[self.user.pk])
+        self.worker_areas = reverse("worker-area", args=[self.user.pk])
 
     def put_areas(self, url, data, client=None):
         return (client or self.client).put(url, data, content_type="application/json")
@@ -284,7 +288,8 @@ class WorkerAreaApiTests(TestCase):
         self.assertEqual(
             response.json(),
             {"user_id": self.user.pk, "name": "Worker", "email": self.user.email, "employment_type": "staff",
-             "area_source": "self", "area_set_by": None, "area_set_at": None, "zipcodes": ["10001", "11201"]},
+             "area_source": "self", "area_set_by": None, "area_set_by_name": None, "area_set_at": None,
+             "zipcodes": ["10001", "11201"], "open_assignments": 0},
         )
         self.assertEqual(self.client.get(self.my_areas).json(), response.json())
 
@@ -375,7 +380,7 @@ class WorkerAreaApiTests(TestCase):
         self.assertEqual(list(self.worker.areas.values_list("zipcode_id", flat=True)), ["10001"])
 
     def test_unauthorized_roles_and_other_worker_cannot_access(self):
-        other_url = reverse("worker-areas", args=[self.other.pk])
+        other_url = reverse("worker-area", args=[self.other.pk])
         self.assertEqual(self.client.get(other_url).status_code, 403)
         self.assertEqual(self.put_areas(other_url, {"zipcodes": ["10001"]}).status_code, 403)
         self.client.force_login(self.general)
@@ -389,7 +394,7 @@ class WorkerAreaApiTests(TestCase):
 
     def test_unknown_worker_and_missing_profile_return_404(self):
         self.client.force_login(self.admin)
-        url = reverse("worker-areas", args=[999999])
+        url = reverse("worker-area", args=[999999])
         self.assertEqual(self.client.get(url).status_code, 404)
         self.assertEqual(self.put_areas(url, {"zipcodes": ["10001"]}).status_code, 404)
         self.client.force_login(self.no_profile)

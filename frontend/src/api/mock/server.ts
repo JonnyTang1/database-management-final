@@ -682,6 +682,14 @@ route("DELETE", "/trees/:id/", ({ params }) => {
     adoption.released_at = now();
     adoption.end_reason = "tree_removed";
   }
+  // 審核中的申請一併駁回
+  for (const app of db.applications) {
+    if (app.tree_id === row.tree_id && app.status === "submitted") {
+      app.status = "rejected";
+      app.reviewed_at = now();
+      app.review_note = "路樹已移除，系統自動駁回。";
+    }
+  }
   return { detail: `路樹 #${row.tree_id} 已標示為停用` };
 });
 
@@ -914,9 +922,21 @@ route("POST", "/tickets/:id/assign/", ({ params, body }) => {
   if (row.status !== "accepted") throw bad("只有已受理的案件可以分派");
   if (row.resolved_at !== null) throw bad("案件已結案");
   const assigneeId = int(body, "assignee_id");
-  if (!db.users.some((u) => u.user_id === assigneeId)) throw bad("請選擇處理人員");
+  const assignee = db.users.find((u) => u.user_id === assigneeId);
+  if (!assignee) throw bad("請選擇處理人員");
+  // 與後端相同：維護人員的服務範圍須涵蓋該樹，否則須為該樹目前的認養人
+  const tree = db.trees.find((t) => t.tree_id === row.tree_id)!;
+  if (assignee.role === "worker") {
+    if (!workerZipcodes(assigneeId).includes(tree.zipcode))
+      throw bad(`該維護人員的服務範圍不包含郵遞區號 ${tree.zipcode}。`);
+  } else {
+    const adoption = currentAdoptionOfTree(tree.tree_id);
+    const app = adoption ? db.applications.find((a) => a.application_id === adoption.application_id) : undefined;
+    if (app?.user_id !== assigneeId) throw bad("處理人員須為服務範圍涵蓋該路樹的維護人員，或該路樹目前的認養人。");
+  }
   const dueDate = str(body, "due_date");
   if (!dueDate) throw bad("請指定完成期限");
+  if (dueDate < today()) throw bad("完成期限不可早於今天。");
   db.assignments.push({
     assignment_id: nextId("assignment"),
     ticket_id: row.ticket_id,
@@ -932,10 +952,12 @@ route("POST", "/tickets/:id/resolve/", ({ params }) => {
   requireAdmin();
   const row = db.tickets.find((t) => t.ticket_id === num(params[0]));
   if (!row) throw notFound("找不到這筆案件");
-  const hasApproved = db.assignments
+  if (row.resolved_at !== null) throw bad("案件已結案。");
+  // 與後端相同：最新一次分派的最新維護結果須已通過
+  const latest = db.assignments
     .filter((a) => a.ticket_id === row.ticket_id)
-    .some((a) => db.maintResults.some((r) => r.assignment_id === a.assignment_id && r.status === "approved"));
-  if (!hasApproved) throw bad("尚無通過檢查的維護結果，無法結案");
+    .sort((a, b) => b.assignment_id - a.assignment_id)[0];
+  if (!latest || latestResult(latest.assignment_id)?.status !== "approved") throw bad("尚無通過檢查的維護結果，無法結案。");
   row.resolved_at = now();
   return toTicket(row);
 });
@@ -956,6 +978,7 @@ route("GET", "/adoptions/applications/", ({ query }) => {
 
 route("POST", "/adoptions/applications/", ({ body }) => {
   const user = me();
+  if (user.role !== "general") throw forbidden("只有一般使用者可以申請認養");
   if (db.suspensions.some((s) => s.user_id === user.user_id)) throw bad("帳號有停權紀錄，無法提出新的認養申請");
   const treeId = int(body, "tree_id");
   const tree = db.trees.find((t) => t.tree_id === treeId);

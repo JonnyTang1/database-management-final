@@ -10,8 +10,8 @@ RUN npm ci
 
 COPY frontend/ ./
 
-# 後端業務 API 尚未完成時保持 1（前端用內建 mock 資料）；完成後改為 0 走真正的 API
-ARG VITE_USE_MOCK=1
+# 0（預設）連接 Django 後端；設為 1 時改用前端內建的 mock 資料，可在沒有後端時單獨展示
+ARG VITE_USE_MOCK=0
 ENV VITE_USE_MOCK=${VITE_USE_MOCK}
 RUN npm run build
 

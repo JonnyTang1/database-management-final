@@ -5,20 +5,9 @@ Violation、Suspension、AdopterSummary 一一對應：欄位名稱沿用資料�
 `*_name`、`tree_address` 等顯示用欄位。
 """
 
-from collections.abc import Mapping
-
 from rest_framework import serializers
 
-
-class StrictInputSerializer(serializers.Serializer):
-    """拒絕未定義的欄位，避免前端誤送的欄位被默默忽略。"""
-
-    def to_internal_value(self, data):
-        if isinstance(data, Mapping):
-            extra = set(data) - set(self.fields)
-            if extra:
-                raise serializers.ValidationError({key: ["不允許的欄位。"] for key in sorted(extra)})
-        return super().to_internal_value(data)
+from core.api import PhotoUrlsField, StrictInputSerializer
 
 
 # ---------------------------------------------------------------- 輸入
@@ -39,9 +28,7 @@ class CareLogCreateSerializer(StrictInputSerializer):
     work_date = serializers.DateField()
     content = serializers.CharField(trim_whitespace=True)
     note = serializers.CharField(required=False, allow_blank=True, allow_null=True, trim_whitespace=True)
-    photo_urls = serializers.ListField(
-        child=serializers.CharField(max_length=255), required=False, default=list, max_length=20
-    )
+    photo_urls = PhotoUrlsField()
 
 
 class CareLogReviewSerializer(StrictInputSerializer):

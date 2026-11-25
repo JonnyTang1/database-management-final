@@ -4,7 +4,7 @@ from decimal import ROUND_HALF_UP, Decimal
 
 from rest_framework import serializers
 
-from adoptions.serializers import StrictInputSerializer
+from core.api import StrictInputSerializer
 
 
 class CoordinateField(serializers.FloatField):

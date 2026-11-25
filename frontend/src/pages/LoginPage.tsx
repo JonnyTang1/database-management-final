@@ -96,7 +96,7 @@ export default function LoginPage() {
               </button>
             </form>
 
-            {USE_MOCK && (
+            {(USE_MOCK || import.meta.env.DEV) && (
               <div className="demo-accounts">
                 <p>示範帳號（密碼皆為 demo1234，點一下直接登入）</p>
                 <ul className="demo-list">

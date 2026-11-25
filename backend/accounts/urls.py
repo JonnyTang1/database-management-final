@@ -1,10 +1,12 @@
 from django.urls import path
 
-from .views import AdminWorkerAreasView, AdminWorkerView, MyWorkerAreasView, MyWorkerView
+from .views import MyAreaView, WorkerAreaUnlockView, WorkerAreaView, WorkerDetailView, WorkerListView
 
+# 掛在 /api/accounts/
 urlpatterns = [
-    path("workers/me/", MyWorkerView.as_view(), name="worker-me"),
-    path("workers/me/areas/", MyWorkerAreasView.as_view(), name="worker-me-areas"),
-    path("workers/<int:user_id>/", AdminWorkerView.as_view(), name="worker-detail"),
-    path("workers/<int:user_id>/areas/", AdminWorkerAreasView.as_view(), name="worker-areas"),
+    path("workers/", WorkerListView.as_view(), name="worker-list"),
+    path("workers/<int:user_id>/", WorkerDetailView.as_view(), name="worker-detail"),
+    path("workers/<int:user_id>/area/", WorkerAreaView.as_view(), name="worker-area"),
+    path("workers/<int:user_id>/area/unlock/", WorkerAreaUnlockView.as_view(), name="worker-area-unlock"),
+    path("me/area/", MyAreaView.as_view(), name="my-area"),
 ]
