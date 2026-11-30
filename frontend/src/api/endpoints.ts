@@ -243,6 +243,8 @@ export const createViolation = (body: ViolationInput) => api.post<Violation>("/a
 
 export const listAdopters = () => api.get<AdopterSummary[]>("/adoptions/adopters/");
 export const listSuspensions = () => api.get<Suspension[]>("/adoptions/suspensions/");
+/** 自己的停權紀錄（含已復權），最新在前。 */
+export const listMySuspensions = () => api.get<Suspension[]>("/adoptions/suspensions/mine/");
 /** 復權：恢復申請認養的資格；停權紀錄與已終止的認養保留。 */
 export const liftSuspension = (suspensionId: number, body: { reason: string }) =>
   api.post<Suspension>(`/adoptions/suspensions/${suspensionId}/lift/`, body);

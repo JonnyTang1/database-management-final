@@ -366,6 +366,17 @@ class SuspensionLiftTests(AdoptionApiTestBase):
         with self.assertRaises(IntegrityError), transaction.atomic():
             Suspension.objects.filter(pk=self.suspension_id).update(lifted_at=timezone.now())
 
+    def test_my_suspensions(self):
+        rows = self.client_for(self.alice).get("/api/adoptions/suspensions/mine/").json()
+        self.assertEqual([(r["suspension_id"], r["is_active"]) for r in rows], [(self.suspension_id, True)])
+        self.assertEqual(rows[0]["reason"], "違規過多")
+        self.lift()
+        rows = self.client_for(self.alice).get("/api/adoptions/suspensions/mine/").json()
+        self.assertFalse(rows[0]["is_active"])
+        # 只看得到自己的紀錄；一般使用者不能看全部
+        self.assertEqual(self.client_for(self.bob).get("/api/adoptions/suspensions/mine/").json(), [])
+        self.assertEqual(self.client_for(self.bob).get("/api/adoptions/suspensions/").status_code, 403)
+
 
 class TreeRemovalTests(AdoptionApiTestBase):
     def test_end_adoptions_for_removed_tree(self):

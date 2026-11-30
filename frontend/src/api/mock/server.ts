@@ -1504,6 +1504,14 @@ route("GET", "/adoptions/suspensions/", () => {
   return [...db.suspensions].sort((a, b) => b.suspended_at.localeCompare(a.suspended_at)).map(toSuspension);
 });
 
+route("GET", "/adoptions/suspensions/mine/", () => {
+  const user = me();
+  return db.suspensions
+    .filter((s) => s.user_id === user.user_id)
+    .sort((a, b) => b.suspended_at.localeCompare(a.suspended_at))
+    .map(toSuspension);
+});
+
 route("POST", "/adoptions/suspensions/:id/lift/", ({ params, body }) => {
   const admin = requireAdmin();
   const row = db.suspensions.find((s) => s.suspension_id === num(params[0]));

@@ -296,6 +296,7 @@
 | GET | `/api/adoptions/adopters/` | 管理員：以認養人為單位的彙總 `AdopterSummary[]`，依違規次數排序；`suspended` 為目前停權中、`suspension_count` 為歷來停權次數（含已復權） |
 | GET | `/api/adoptions/suspensions/?user_id=&active=` | `Suspension[]`，含 `terminated_applications`（本次停權終止的 `application_id` 陣列）與復權紀錄 `is_active`、`lifted_at`、`lifted_by`、`lifted_by_name`、`lift_reason`；`active=true` 只看停權中、`false` 只看已復權 |
 | POST | `/api/adoptions/suspensions/` | `{user_id, reason, application_ids}` |
+| GET | `/api/adoptions/suspensions/mine/` | 登入者：自己的 `Suspension[]`（含已復權），最新在前；「我的認養」據此顯示停權狀態 |
 | POST | `/api/adoptions/suspensions/<id>/lift/` | **復權** `{reason}`（管理員）：記錄 `lifted_at`、`lifted_by`、`lift_reason`；已復權回 400 |
 
 **停權的處理**（一筆 `SUSPENSION` 可終止多筆認養）：

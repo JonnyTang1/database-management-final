@@ -240,6 +240,18 @@ class SuspensionListCreateView(APIView):
         return Response(_suspensions_data(queryset)[0], status=status.HTTP_201_CREATED)
 
 
+class MySuspensionListView(APIView):
+    """GET：自己的停權紀錄（含已復權），最新在前；供「我的認養」顯示停權狀態。"""
+
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request):
+        queryset = Suspension.objects.select_related("user", "suspended_by", "lifted_by").filter(
+            user=request.user
+        ).order_by("-suspended_at", "-suspension_id")
+        return Response(_suspensions_data(queryset))
+
+
 class SuspensionLiftView(APIView):
     """POST {reason}（管理員）：復權，恢復申請認養的資格；停權紀錄與已終止的認養保留。"""
 

@@ -8,6 +8,7 @@ import {
   listViolations,
   releaseAdoption,
   submitCareLog,
+  listMySuspensions,
 } from "../../api/endpoints";
 import {
   ADOPTION_END_REASON_LABEL,
@@ -16,6 +17,7 @@ import {
   CARE_LOG_STATUS_LABEL,
   CARE_LOG_STATUS_TONE,
   type Adoption,
+  type Suspension,
 } from "../../api/types";
 import {
   AsyncBlock,
@@ -50,6 +52,9 @@ export default function MyAdoptionsPage() {
   const applications = useAsync(() => listApplications({ mine: true, page_size: 50 }), []);
   const logs = useAsync(() => listCareLogs({ mine: true, page_size: 50 }), []);
   const violations = useAsync(() => listViolations({ mine: true }), []);
+  const suspensions = useAsync(() => listMySuspensions(), []);
+  const activeSuspensions = (suspensions.data ?? []).filter((s) => s.is_active);
+  const suspended = activeSuspensions.length > 0;
   const release = useAction();
 
   const current = (adoptions.data ?? []).filter((a) => a.released_at === null);
@@ -70,11 +75,15 @@ export default function MyAdoptionsPage() {
         title="我的認養"
         description="管理認養中的路樹、提交維護日誌並查看積分與違規紀錄。"
         actions={
-          <Link className="btn primary" to="/trees?adoptable=1">
-            尋找可認養的樹
-          </Link>
+          !suspended && (
+            <Link className="btn primary" to="/trees?adoptable=1">
+              尋找可認養的樹
+            </Link>
+          )
         }
       />
+
+      <SuspensionNotice suspensions={suspensions.data ?? []} />
 
       <MetricGrid>
         <Metric label="認養中" value={current.length} sub={`歷史認養 ${past.length} 筆`} />
@@ -132,11 +141,13 @@ export default function MyAdoptionsPage() {
           empty={
             <EmptyState
               title="目前沒有認養中的路樹"
-              hint="在路樹查詢頁勾選「只看可申請認養」就能找到開放認養的樹。"
+              hint={suspended ? "停權期間無法申請新的認養。" : "在路樹查詢頁勾選「只看可申請認養」就能找到開放認養的樹。"}
               action={
-                <Link className="btn primary" to="/trees?adoptable=1">
-                  尋找可認養的樹
-                </Link>
+                !suspended && (
+                  <Link className="btn primary" to="/trees?adoptable=1">
+                    尋找可認養的樹
+                  </Link>
+                )
               }
             />
           }
@@ -145,10 +156,13 @@ export default function MyAdoptionsPage() {
             current.length === 0 ? (
               <EmptyState
                 title="目前沒有認養中的路樹"
+                hint={suspended ? "停權期間無法申請新的認養。" : undefined}
                 action={
-                  <Link className="btn primary" to="/trees?adoptable=1">
-                    尋找可認養的樹
-                  </Link>
+                  !suspended && (
+                    <Link className="btn primary" to="/trees?adoptable=1">
+                      尋找可認養的樹
+                    </Link>
+                  )
                 }
               />
             ) : (
@@ -424,5 +438,45 @@ function CareLogModal({
         </div>
       </form>
     </Modal>
+  );
+}
+
+/**
+ * 停權狀態提示：停權中顯示原因與影響；已全部復權時顯示一行歷史紀錄。
+ * 沒有任何停權紀錄時不顯示。
+ */
+function SuspensionNotice({ suspensions }: { suspensions: Suspension[] }) {
+  if (suspensions.length === 0) return null;
+  const active = suspensions.filter((s) => s.is_active);
+
+  if (active.length === 0) {
+    const last = suspensions[0];
+    return (
+      <div className="note note-info small" style={{ display: "block", marginBottom: 16 }}>
+        你的認養資格曾於 {formatDate(last.suspended_at)} 被停權，已於 {formatDate(last.lifted_at)}{" "}
+        恢復，現在可以正常申請認養。
+        {suspensions.length > 1 && `（共停權過 ${suspensions.length} 次）`}
+        請持續依規定提交維護日誌，再次違規過多仍可能被停權。
+      </div>
+    );
+  }
+
+  return (
+    <div className="note note-error" style={{ display: "block", marginBottom: 16 }} role="alert">
+      <strong>你的認養資格目前停權中</strong>
+      <p className="small" style={{ marginTop: 6 }}>
+        停權期間無法申請新的認養。下列停權所終止的認養已經結束，相關紀錄、日誌與積分都會保留；
+        若你仍有其他進行中的認養，可以照常提交維護日誌。如需恢復資格，請與管理員聯繫。
+      </p>
+      <ul className="small" style={{ margin: "8px 0 0", paddingLeft: 20 }}>
+        {active.map((s) => (
+          <li key={s.suspension_id}>
+            {formatDate(s.suspended_at)} 起停權：{s.reason}
+            {s.terminated_applications.length > 0 &&
+              `（終止認養 ${s.terminated_applications.map((id) => `#${id}`).join("、")}）`}
+          </li>
+        ))}
+      </ul>
+    </div>
   );
 }
