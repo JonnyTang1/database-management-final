@@ -20,7 +20,7 @@ export type RootAggressiveness = "low" | "medium" | "high";
 export type TreeStatus = "Alive" | "Stump" | "Dead";
 export type TreeHealth = "Good" | "Fair" | "Poor";
 export type TicketType = "report" | "scheduled";
-export type TicketStatus = "submitted" | "accepted" | "rejected";
+export type TicketStatus = "submitted" | "accepted" | "rejected" | "cancelled";
 export type MaintResultStatus = "pending" | "approved" | "need_more";
 export type ApplicationStatus = "submitted" | "approved" | "rejected";
 export type AdoptionEndReason = "voluntary" | "suspended" | "tree_removed";
@@ -80,6 +80,7 @@ export const TICKET_STATUS_LABEL: Record<TicketStatus, string> = {
   submitted: "待受理",
   accepted: "已受理",
   rejected: "不受理",
+  cancelled: "已取消",
 };
 
 export const MAINT_RESULT_STATUS_LABEL: Record<MaintResultStatus, string> = {
@@ -131,6 +132,7 @@ export const TICKET_STATUS_TONE: Record<TicketStatus, Tone> = {
   submitted: "info",
   accepted: "ok",
   rejected: "neutral",
+  cancelled: "neutral",
 };
 
 export const MAINT_RESULT_STATUS_TONE: Record<MaintResultStatus, Tone> = {
@@ -253,6 +255,15 @@ export interface Zipcode {
   tree_count: number;
 }
 
+/**
+ * 帶有地理範圍的郵遞區號（GET /api/trees/zipcodes/?geo=true）。
+ * 資料庫沒有郵遞區號邊界，中心為該區使用中路樹座標的平均值；沒有路樹時為 null。
+ */
+export interface ZipcodeGeo extends Zipcode {
+  center_lat: number | null;
+  center_lng: number | null;
+}
+
 export interface SpeciesTrait {
   spc_common: string;
   mature_height: number | null;
@@ -352,6 +363,13 @@ export interface Ticket {
   accepted_at: string | null;
   status: TicketStatus;
   resolved_at: string | null;
+  /** 取消紀錄（status = cancelled 時才有值）；回報人自行取消時，其他人看不到取消者 */
+  cancelled_by: number | null;
+  cancelled_by_name: string | null;
+  cancelled_at: string | null;
+  cancel_reason: string | null;
+  /** 目前登入者能否取消：回報人（自己具名的回報）或管理員，且案件尚未結案 / 不受理 / 取消 */
+  can_cancel: boolean;
   photos: string[];
   /** 歷次分派，最新在前 */
   assignments: Assignment[];
@@ -401,6 +419,9 @@ export interface AssignmentTask extends Assignment {
   latest_status: MaintResultStatus | null;
   /** 案件是否已由管理員確認完成 */
   resolved: boolean;
+  /** 案件已被取消，不需再處理（列在「已完成」） */
+  cancelled: boolean;
+  cancel_reason: string | null;
   /** 案件已改派給其他人員，本分派不能再回報結果（列在「已完成」） */
   superseded?: boolean;
 }

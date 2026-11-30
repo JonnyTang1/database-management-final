@@ -111,6 +111,7 @@
 | 方法 | 路徑 | 回應 |
 |---|---|---|
 | GET | `/api/trees/zipcodes/` | `Zipcode[]`，含 `tree_count`（該區有效路樹數） |
+| GET | `/api/trees/zipcodes/?geo=true` | 另附 `center_lat`、`center_lng`：資料庫沒有郵遞區號邊界，以該區使用中路樹座標的平均值當中心，供地圖選取維護範圍；沒有路樹時為 `null` |
 | GET | `/api/trees/species/` | `SpeciesTrait[]` |
 
 ---
@@ -173,6 +174,7 @@
   - `unassigned`：`status = 'accepted'` 且沒有任何 `ASSIGNMENT` 且 `resolved_at IS NULL`
   - `in_progress`：`status = 'accepted'` 且有 `ASSIGNMENT` 且 `resolved_at IS NULL`
   - `resolved`：`resolved_at IS NOT NULL`
+  - `cancelled`：`status = 'cancelled'`
 
 ### `POST /api/tickets/`
 
@@ -184,6 +186,9 @@
 `anonymous = true` 時 **`reporter_id` 存 `NULL`**（企畫書：匿名回報無法查詢進度）。
 `ticket_type` 固定 `report`、`status` 固定 `submitted`。
 
+每筆 `Ticket` 另有取消紀錄 `cancelled_by`、`cancelled_by_name`、`cancelled_at`、`cancel_reason`（未取消時為 `null`；
+回報人自行取消時，對回報人與管理員以外的人隱藏取消者），以及 `can_cancel`：目前登入者是否可以取消，前端據此顯示「取消案件」按鈕。
+
 ### 其他
 
 | 方法 | 路徑 | Body | 說明 |
@@ -192,6 +197,7 @@
 | POST | `/api/tickets/scheduled/` | `{tree_id, issue_type, description}` | 管理員建立定期維護：`ticket_type='scheduled'`、`reporter_id=NULL`、直接 `status='accepted'`。有認養人的樹應回 400 |
 | POST | `/api/tickets/<id>/review/` | `{action: "accept" \| "reject"}` | 設定 `status`、`accepted_by`、`accepted_at`；已審核過回 400 |
 | POST | `/api/tickets/<id>/assign/` | `{assignee_id, due_date}` | 新增一筆 `ASSIGNMENT`；同一案件可多次分派 |
+| POST | `/api/tickets/<id>/cancel/` | `{reason}` | **取消案件**：回報人（自己具名的回報）或管理員（任何案件，含定期維護與匿名回報）在結案前任何階段都可取消；設 `status = 'cancelled'` 並記錄 `cancelled_by`、`cancelled_at`、`cancel_reason`。已結案、不受理、已取消回 400，其他人回 403。分派與維護結果保留；處理人員的待辦移到「已完成」並標示 `cancelled`，待檢查的結果不再列入檢查（`GET results/?status=pending` 排除、審核回 400） |
 | POST | `/api/tickets/<id>/resolve/` | — | 設 `resolved_at`；**沒有任何 `status='approved'` 的維護結果時回 400** |
 | GET | `/api/tickets/<id>/assignable/` | — | `{adopter: UserBrief \| null, workers: Worker[]}`；`adopter` 為該樹目前認養人，`workers` 只列服務範圍涵蓋該樹 `zipcode` 的人員 |
 

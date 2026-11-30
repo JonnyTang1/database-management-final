@@ -9,6 +9,7 @@ urlpatterns = [
     path("scheduled/", views.ScheduledTicketCreateView.as_view(), name="ticket-scheduled"),
     path("<int:ticket_id>/", views.TicketDetailView.as_view(), name="ticket-detail"),
     path("<int:ticket_id>/review/", views.TicketReviewView.as_view(), name="ticket-review"),
+    path("<int:ticket_id>/cancel/", views.TicketCancelView.as_view(), name="ticket-cancel"),
     path("<int:ticket_id>/assign/", views.TicketAssignView.as_view(), name="ticket-assign"),
     path("<int:ticket_id>/resolve/", views.TicketResolveView.as_view(), name="ticket-resolve"),
     path("<int:ticket_id>/assignable/", views.TicketAssignableView.as_view(), name="ticket-assignable"),

@@ -15,19 +15,29 @@ from core.api import IsAdminForWrites, StandardPagination, get_or_404, int_param
 
 from . import selectors, services
 from .models import SpeciesTrait, Tree
-from .serializers import SpeciesTraitSerializer, TreeMapSerializer, TreeSerializer, ZipcodeSerializer
+from .serializers import (
+    SpeciesTraitSerializer, TreeMapSerializer, TreeSerializer, ZipcodeGeoSerializer, ZipcodeSerializer,
+)
 
 
 # ---------------------------------------------------------------- 主檔（下拉選單用，唯讀）
 
 class ZipcodeListView(generics.ListAPIView):
-    """GET ?borough=：Zipcode[]，含 tree_count（該區使用中的路樹數）。"""
+    """GET ?borough=&geo=true：Zipcode[]，含 tree_count（該區使用中的路樹數）。
 
-    serializer_class = ZipcodeSerializer
+    geo=true 時另附 center_lat / center_lng（該區使用中路樹座標的平均值）。
+    """
+
     permission_classes = [AllowAny]
 
+    def _geo(self):
+        return self.request.query_params.get("geo", "").lower() == "true"
+
+    def get_serializer_class(self):
+        return ZipcodeGeoSerializer if self._geo() else ZipcodeSerializer
+
     def get_queryset(self):
-        queryset = selectors.zipcodes_with_count()
+        queryset = selectors.zipcodes_with_count(geo=self._geo())
         borough = self.request.query_params.get("borough", "").strip()
         return queryset.filter(borough__iexact=borough) if borough else queryset
 

@@ -17,6 +17,8 @@ class IssueTicket(models.Model):
         SUBMITTED = "submitted", "已提出"
         ACCEPTED = "accepted", "已受理"
         REJECTED = "rejected", "不受理"
+        # 回報人或管理員在結案前取消；取消者、時間與原因記在 cancelled_* 欄位
+        CANCELLED = "cancelled", "已取消"
 
     ticket_id = models.AutoField("案件編號", primary_key=True)
     tree = models.ForeignKey(
@@ -48,6 +50,18 @@ class IssueTicket(models.Model):
     accepted_at = models.DateTimeField("受理時間", null=True, blank=True)
     status = models.CharField("處理狀態", max_length=12, choices=Status.choices, default=Status.SUBMITTED)
     resolved_at = models.DateTimeField("確認完成時間", null=True, blank=True)
+    # 取消紀錄；只有 status = cancelled 時有值
+    cancelled_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        db_column="cancelled_by",
+        related_name="cancelled_tickets",
+        verbose_name="取消者",
+    )
+    cancelled_at = models.DateTimeField("取消時間", null=True, blank=True)
+    cancel_reason = models.TextField("取消原因", null=True, blank=True)
 
     class Meta:
         db_table = "issue_ticket"
@@ -59,7 +73,22 @@ class IssueTicket(models.Model):
                 condition=Q(ticket_type__in=["report", "scheduled"]), name="ticket_type_valid"
             ),
             models.CheckConstraint(
-                condition=Q(status__in=["submitted", "accepted", "rejected"]), name="ticket_status_valid"
+                condition=Q(status__in=["submitted", "accepted", "rejected", "cancelled"]),
+                name="ticket_status_valid",
+            ),
+            # 取消紀錄三個欄位必須與 cancelled 狀態同時存在
+            models.CheckConstraint(
+                condition=(
+                    Q(status="cancelled", cancelled_by__isnull=False, cancelled_at__isnull=False,
+                      cancel_reason__isnull=False)
+                    | (~Q(status="cancelled") & Q(cancelled_by__isnull=True, cancelled_at__isnull=True,
+                                                  cancel_reason__isnull=True))
+                ),
+                name="ticket_cancel_record_matches_status",
+            ),
+            # 已結案的案件不會是取消狀態
+            models.CheckConstraint(
+                condition=~Q(status="cancelled", resolved_at__isnull=False), name="ticket_cancelled_not_resolved"
             ),
         ]
 

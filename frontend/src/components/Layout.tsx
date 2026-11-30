@@ -23,6 +23,8 @@ const MAIN_ITEMS: (NavItem & { roles?: Role[] })[] = [
   { label: "我的認養", to: "/my/adoptions", roles: ["general", "worker", "admin"] },
   { label: "待辦工作", to: "/my/tasks", roles: ["general", "worker", "admin"] },
   { label: "種樹許願", to: "/wishes", roles: ["general", "worker", "admin"] },
+  // 種植工作已併入「待辦工作」，維護人員只剩維護範圍一項，直接放在導覽列
+  { label: "維護範圍", to: "/worker/area", roles: ["worker"] },
 ];
 
 /**
@@ -30,15 +32,6 @@ const MAIN_ITEMS: (NavItem & { roles?: Role[] })[] = [
  * 管理員有 8 項功能，全部平鋪會讓導覽列在一般筆電寬度下溢出。
  */
 const MENUS: { label: string; roles: Role[]; prefix: string; items: NavItem[] }[] = [
-  {
-    label: "維護作業",
-    roles: ["worker"],
-    prefix: "/worker",
-    items: [
-      { label: "維護範圍", to: "/worker/area" },
-      { label: "種植工作", to: "/worker/planting" },
-    ],
-  },
   {
     label: "管理",
     roles: ["admin"],

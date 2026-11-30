@@ -166,8 +166,11 @@
 \texttt{created\_at} & \texttt{DATETIME} &  & N & 提出時間 \\
 \texttt{accepted\_by} & \texttt{INT} & FK & Y & 受理管理員，參照 USERS\allowbreak(user\_\allowbreak id) \\
 \texttt{accepted\_at} & \texttt{DATETIME} &  & Y & 受理時間 \\
-\texttt{status} & \texttt{VARCHAR(12)} &  & N & 處理狀態：submitted／accepted／rejected，預設 submitted \\
+\texttt{status} & \texttt{VARCHAR(12)} &  & N & 處理狀態：submitted／accepted／rejected／cancelled，預設 submitted \\
 \texttt{resolved\_at} & \texttt{DATETIME} &  & Y & 管理員確認完成時間 \\
+\texttt{cancelled\_by} & \texttt{INT} & FK & Y & 取消者（回報人或管理員），參照 USERS\allowbreak(user\_\allowbreak id)；僅 status = cancelled 時有值 \\
+\texttt{cancelled\_at} & \texttt{DATETIME} &  & Y & 取消時間；僅 status = cancelled 時有值 \\
+\texttt{cancel\_reason} & \texttt{TEXT} &  & Y & 取消原因；僅 status = cancelled 時有值 \\
 \bottomrule
 \caption{資料表 \texttt{ISSUE\_TICKET} 的欄位資訊}\label{tab:ticket}\\
 \end{longtable}

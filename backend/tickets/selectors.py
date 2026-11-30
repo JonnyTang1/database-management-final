@@ -13,7 +13,7 @@ def _results_prefetch():
 
 def tickets_queryset():
     assignments = Assignment.objects.select_related("assignee", "assigned_by").prefetch_related(_results_prefetch())
-    return IssueTicket.objects.select_related("tree__zipcode", "reporter", "accepted_by").prefetch_related(
+    return IssueTicket.objects.select_related("tree__zipcode", "reporter", "accepted_by", "cancelled_by").prefetch_related(
         "photos", Prefetch("assignments", queryset=assignments)
     )
 

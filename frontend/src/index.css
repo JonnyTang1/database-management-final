@@ -1836,3 +1836,51 @@ button.link:hover {
     display: none;
   }
 }
+
+/* ---------------------------------------------------------------- 維護範圍地圖選取 */
+
+.zip-picker {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.zip-picker-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.map-frame.zip-map {
+  height: min(60vh, 520px);
+}
+
+.zip-label {
+  font-size: 0.75rem;
+  padding: 2px 6px;
+}
+
+.zip-unlocated {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.zip-selected {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.zip-selected .flag button {
+  margin-left: 4px;
+  padding: 0;
+  border: none;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+  line-height: 1;
+}

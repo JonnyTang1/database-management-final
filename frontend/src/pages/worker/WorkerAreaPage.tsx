@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 
-import { getMyArea, listZipcodes, updateMyArea } from "../../api/endpoints";
+import { getMyArea, listZipcodesGeo, updateMyArea } from "../../api/endpoints";
 import { AREA_SOURCE_LABEL, EMPLOYMENT_TYPE_LABEL } from "../../api/types";
 import {
   AsyncBlock,
@@ -11,6 +11,7 @@ import {
   Section,
   SuccessNote,
 } from "../../components/ui";
+import ZipcodeAreaPicker from "../../components/map/ZipcodeAreaPicker";
 import { formatDateTime } from "../../lib/format";
 import { useAction, useAsync } from "../../lib/hooks";
 
@@ -22,7 +23,7 @@ import { useAction, useAsync } from "../../lib/hooks";
  */
 export default function WorkerAreaPage() {
   const area = useAsync(() => getMyArea(), []);
-  const zipcodes = useAsync(() => listZipcodes(), []);
+  const zipcodes = useAsync(() => listZipcodesGeo(), []);
   const action = useAction();
   const [selected, setSelected] = useState<string[]>([]);
 
@@ -33,10 +34,6 @@ export default function WorkerAreaPage() {
   const locked = area.data?.area_source === "admin";
   const changed =
     area.data !== null && JSON.stringify([...selected].sort()) !== JSON.stringify([...(area.data?.zipcodes ?? [])].sort());
-
-  function toggle(zipcode: string) {
-    setSelected((prev) => (prev.includes(zipcode) ? prev.filter((z) => z !== zipcode) : [...prev, zipcode]));
-  }
 
   return (
     <>
@@ -51,7 +48,7 @@ export default function WorkerAreaPage() {
             <div>
               <Section
                 title="可服務的郵遞區號"
-                description={locked ? undefined : "勾選後按下「儲存」才會生效。"}
+                description={locked ? undefined : "在地圖上點選或切換到清單勾選，按下「儲存」才會生效。"}
                 actions={
                   !locked && (
                     <div className="btn-row">
@@ -83,24 +80,7 @@ export default function WorkerAreaPage() {
                 {action.done && <SuccessNote message={action.done} />}
 
                 <AsyncBlock state={zipcodes}>
-                  {(list) => (
-                    <div className="check-grid">
-                      {list.map((z) => {
-                        const on = selected.includes(z.zipcode);
-                        return (
-                          <label key={z.zipcode} className={`check-card${on ? " on" : ""}`}>
-                            <input type="checkbox" checked={on} disabled={locked} onChange={() => toggle(z.zipcode)} />
-                            <span>
-                              <strong>{z.zipcode}</strong>
-                              <span className="sub muted small" style={{ display: "block" }}>
-                                {z.borough} · {z.tree_count} 棵
-                              </span>
-                            </span>
-                          </label>
-                        );
-                      })}
-                    </div>
-                  )}
+                  {(list) => <ZipcodeAreaPicker zipcodes={list} value={selected} onChange={setSelected} disabled={locked} />}
                 </AsyncBlock>
               </Section>
             </div>

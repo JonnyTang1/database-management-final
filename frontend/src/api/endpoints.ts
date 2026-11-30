@@ -48,6 +48,7 @@ import type {
   WishStatus,
   Worker,
   Zipcode,
+  ZipcodeGeo,
 } from "./types";
 
 /** 把查詢條件組成 query string，略過空值。 */
@@ -92,6 +93,8 @@ export const getDashboard = () => api.get<Dashboard>("/dashboard/");
 // ---------------------------------------------------------------- 主檔（下拉選單用）
 
 export const listZipcodes = () => api.get<Zipcode[]>("/trees/zipcodes/");
+/** 附上由路樹座標推估的中心，供地圖選取維護範圍。 */
+export const listZipcodesGeo = () => api.get<ZipcodeGeo[]>("/trees/zipcodes/?geo=true");
 export const listSpecies = () => api.get<SpeciesTrait[]>("/trees/species/");
 
 // ---------------------------------------------------------------- 路樹
@@ -131,7 +134,7 @@ export interface TicketQuery {
   status?: TicketStatus | "";
   ticket_type?: TicketType | "";
   /** 管理員篩選：未分派 / 處理中 / 已完成 */
-  stage?: "pending" | "unassigned" | "in_progress" | "resolved" | "";
+  stage?: "pending" | "unassigned" | "in_progress" | "resolved" | "cancelled" | "";
   tree_id?: number;
   search?: string;
   page?: number;
@@ -151,6 +154,9 @@ export const assignTicket = (ticketId: number, body: { assignee_id: number; due_
   api.post<Ticket>(`/tickets/${ticketId}/assign/`, body);
 /** 管理員確認案件完成。 */
 export const resolveTicket = (ticketId: number) => api.post<Ticket>(`/tickets/${ticketId}/resolve/`);
+/** 取消案件（回報人或管理員，結案前任何階段）；需說明原因，保留取消紀錄。 */
+export const cancelTicket = (ticketId: number, body: { reason: string }) =>
+  api.post<Ticket>(`/tickets/${ticketId}/cancel/`, body);
 
 /** 分派案件時可選的處理人員：認養人優先，其餘依維護範圍過濾。 */
 export const listAssignableUsers = (ticketId: number) =>

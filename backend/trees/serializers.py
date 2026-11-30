@@ -18,6 +18,17 @@ class ZipcodeSerializer(serializers.ModelSerializer):
         read_only_fields = fields
 
 
+class ZipcodeGeoSerializer(ZipcodeSerializer):
+    """附上由路樹座標推估的中心（selectors.zipcodes_with_count(geo=True)）。"""
+
+    center_lat = serializers.FloatField(read_only=True, allow_null=True)
+    center_lng = serializers.FloatField(read_only=True, allow_null=True)
+
+    class Meta(ZipcodeSerializer.Meta):
+        fields = ZipcodeSerializer.Meta.fields + ("center_lat", "center_lng")
+        read_only_fields = fields
+
+
 class SpeciesTraitSerializer(serializers.ModelSerializer):
     class Meta:
         model = SpeciesTrait

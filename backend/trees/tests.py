@@ -499,3 +499,21 @@ class TreeMapApiTests(TestCase):
         self.assertEqual(self.client.get(reverse("tree-map"), {"bbox": "50,0,40,1"}).status_code, 400)
         # 列表也接受 bbox
         self.assertEqual(self.client.get(reverse("tree-list"), {"bbox": "40.69,-74.0,40.72,-73.97"}).json()["count"], 1)
+
+
+class ZipcodeGeoApiTests(TestCase):
+    def test_geo_fields_from_active_trees(self):
+        z = Zipcode.objects.create(zipcode="11201", borough="Brooklyn")
+        Zipcode.objects.create(zipcode="10001", borough="Manhattan")
+        Tree.objects.create(tree_id=1, zipcode=z, address="a", latitude=40.0, longitude=-74.0)
+        Tree.objects.create(tree_id=2, zipcode=z, address="b", latitude=40.2, longitude=-73.8)
+        Tree.objects.create(tree_id=3, zipcode=z, address="c", latitude=50.0, longitude=-60.0, is_active=False)
+        rows = {r["zipcode"]: r for r in self.client.get(reverse("zipcode-list"), {"geo": "true"}).json()}
+        brooklyn = rows["11201"]
+        self.assertAlmostEqual(brooklyn["center_lat"], 40.1)
+        self.assertAlmostEqual(brooklyn["center_lng"], -73.9)
+        self.assertEqual(brooklyn["tree_count"], 2)
+        self.assertIsNone(rows["10001"]["center_lat"])
+        # 未帶 geo 時維持原本的欄位
+        plain = self.client.get(reverse("zipcode-list")).json()[0]
+        self.assertEqual(set(plain), {"zipcode", "borough", "tree_count"})

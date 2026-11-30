@@ -262,3 +262,96 @@ class AdminFlowTests(TicketApiTestBase):
         self.submit(self.worker, assignment.pk)
         workers = self.client_for(self.admin).get("/api/accounts/workers/?zipcode=10001").json()
         self.assertEqual(workers[0]["open_assignments"], 0)
+
+
+class TicketCancelTests(TicketApiTestBase):
+    """取消案件：回報人或管理員在結案前任何階段都能取消，並留下取消紀錄。"""
+
+    def cancel(self, user, ticket_id, reason="誤報，已自行處理"):
+        return self.post(user, f"/api/tickets/{ticket_id}/cancel/", {"reason": reason})
+
+    def test_reporter_cancels_submitted_report(self):
+        ticket_id = self.report(self.user).json()["ticket_id"]
+        self.assertTrue(self.client_for(self.user).get(f"/api/tickets/{ticket_id}/").json()["can_cancel"])
+        res = self.cancel(self.user, ticket_id)
+        self.assertEqual(res.status_code, 200, res.content)
+        body = res.json()
+        self.assertEqual(body["status"], "cancelled")
+        self.assertEqual(body["cancelled_by_name"], "民眾")
+        self.assertEqual(body["cancel_reason"], "誤報，已自行處理")
+        self.assertIsNotNone(body["cancelled_at"])
+        self.assertFalse(body["can_cancel"])
+        # 已取消的案件不能再取消，也不能再審核
+        self.assertEqual(self.cancel(self.user, ticket_id).status_code, 400)
+        self.assertEqual(self.post(self.admin, f"/api/tickets/{ticket_id}/review/", {"action": "accept"}).status_code, 400)
+
+    def test_reason_required(self):
+        ticket_id = self.report(self.user).json()["ticket_id"]
+        res = self.cancel(self.user, ticket_id, reason="  ")
+        self.assertEqual(res.status_code, 400)
+        self.assertIn("reason", res.json())
+
+    def test_other_user_cannot_cancel(self):
+        ticket_id = self.report(self.user).json()["ticket_id"]
+        self.assertEqual(self.cancel(self.other, ticket_id).status_code, 403)
+        self.assertEqual(self.cancel(self.worker, ticket_id).status_code, 403)
+
+    def test_cancel_in_progress_removes_task_and_pending_review(self):
+        ticket_id = self.accepted_ticket()
+        assignment_id = self.assign(ticket_id, self.worker).json()["assignments"][0]["assignment_id"]
+        self.assertEqual(self.submit(self.worker, assignment_id).status_code, 201)
+        self.assertEqual(len(self.client_for(self.admin).get("/api/tickets/results/?status=pending").json()["results"]), 1)
+
+        res = self.cancel(self.user, ticket_id, reason="樹已被颱風吹倒，另案處理")
+        self.assertEqual(res.status_code, 200, res.content)
+        # 處理人員的待辦消失、已完成清單標示已取消；管理員不需再檢查結果
+        self.assertEqual(self.client_for(self.worker).get("/api/tickets/assignments/mine/").json(), [])
+        done = self.client_for(self.worker).get("/api/tickets/assignments/mine/?done=true").json()
+        self.assertTrue(done[0]["cancelled"])
+        self.assertEqual(self.client_for(self.admin).get("/api/tickets/results/?status=pending").json()["results"], [])
+        result_id = MaintResult.objects.get().result_id
+        res = self.post(self.admin, f"/api/tickets/results/{result_id}/review/", {"status": "approved"})
+        self.assertEqual(res.status_code, 400)
+        self.assertEqual(self.post(self.admin, f"/api/tickets/{ticket_id}/resolve/").status_code, 400)
+        # 分派與結果保留作為歷史
+        self.assertEqual(Assignment.objects.count(), 1)
+
+    def test_admin_cancels_scheduled_and_anonymous(self):
+        scheduled = self.post(self.admin, "/api/tickets/scheduled/", {"tree_id": self.tree2.tree_id}).json()["ticket_id"]
+        anonymous = self.report(None).json()["ticket_id"]
+        for ticket_id in (scheduled, anonymous):
+            res = self.cancel(self.admin, ticket_id, reason="重複建立")
+            self.assertEqual(res.status_code, 200, res.content)
+            self.assertEqual(res.json()["cancelled_by_name"], "管理")
+
+    def test_cannot_cancel_closed(self):
+        rejected = self.report(self.user).json()["ticket_id"]
+        self.post(self.admin, f"/api/tickets/{rejected}/review/", {"action": "reject"})
+        self.assertEqual(self.cancel(self.admin, rejected).status_code, 400)
+        resolved = self.accepted_ticket()
+        IssueTicket.objects.filter(pk=resolved).update(resolved_at=timezone.now())
+        self.assertEqual(self.cancel(self.admin, resolved).status_code, 400)
+        self.assertEqual(self.cancel(self.user, resolved).status_code, 400)
+
+    def test_stage_filter_and_open_ticket_count(self):
+        ticket_id = self.report(self.user).json()["ticket_id"]
+        self.assertEqual(self.client_for().get("/api/trees/1/").json()["open_ticket_count"], 1)
+        self.cancel(self.user, ticket_id)
+        self.assertEqual(self.client_for().get("/api/trees/1/").json()["open_ticket_count"], 0)
+        rows = self.client_for(self.admin).get("/api/tickets/?stage=cancelled").json()["results"]
+        self.assertEqual([r["ticket_id"] for r in rows], [ticket_id])
+
+    def test_reporter_identity_hidden_from_others(self):
+        ticket_id = self.report(self.user).json()["ticket_id"]
+        self.cancel(self.user, ticket_id)
+        # 路樹詳情是公開的：回報人自行取消時不揭露取消者
+        ticket = self.client_for(self.other).get("/api/trees/1/").json()["tickets"][0]
+        self.assertIsNone(ticket["cancelled_by_name"])
+        self.assertEqual(ticket["cancel_reason"], "誤報，已自行處理")
+
+    def test_database_constraint(self):
+        from django.db import IntegrityError, transaction
+
+        ticket_id = self.report(self.user).json()["ticket_id"]
+        with self.assertRaises(IntegrityError), transaction.atomic():
+            IssueTicket.objects.filter(pk=ticket_id).update(status="cancelled")

@@ -23,10 +23,11 @@ import {
 } from "../../components/ui";
 import { formatDate, formatDateTime } from "../../lib/format";
 import { useAsync } from "../../lib/hooks";
+import CancelTicketModal, { CancelRecord } from "../../components/CancelTicketModal";
 
 const PAGE_SIZE = 10;
 
-type Filter = "" | "submitted" | "accepted" | "rejected";
+type Filter = "" | "submitted" | "accepted" | "rejected" | "cancelled";
 
 /** 查詢自己具名提出的案件與處理進度（企畫書 1.1.2-2）。 */
 export default function MyTicketsPage() {
@@ -61,6 +62,7 @@ export default function MyTicketsPage() {
             { value: "submitted", label: "待受理" },
             { value: "accepted", label: "已受理" },
             { value: "rejected", label: "不受理" },
+            { value: "cancelled", label: "已取消" },
           ]}
         />
       </Toolbar>
@@ -98,7 +100,7 @@ export default function MyTicketsPage() {
                   </thead>
                   <tbody>
                     {data.results.map((ticket) => (
-                      <TicketRow key={ticket.ticket_id} ticket={ticket} />
+                      <TicketRow key={ticket.ticket_id} ticket={ticket} onChanged={state.reload} />
                     ))}
                   </tbody>
                 </table>
@@ -112,8 +114,9 @@ export default function MyTicketsPage() {
   );
 }
 
-function TicketRow({ ticket }: { ticket: Ticket }) {
+function TicketRow({ ticket, onChanged }: { ticket: Ticket; onChanged: () => void }) {
   const [open, setOpen] = useState(false);
+  const [cancelling, setCancelling] = useState(false);
   const latestAssignment = ticket.assignments[0];
   const latestResult = latestAssignment?.results[0];
 
@@ -140,6 +143,8 @@ function TicketRow({ ticket }: { ticket: Ticket }) {
             <Pill tone="ok">已完成</Pill>
           ) : ticket.status === "rejected" ? (
             <span className="muted small">不受理</span>
+          ) : ticket.status === "cancelled" ? (
+            <span className="muted small">已於 {formatDate(ticket.cancelled_at)} 取消</span>
           ) : latestResult ? (
             <Pill tone={MAINT_RESULT_STATUS_TONE[latestResult.status]}>
               {MAINT_RESULT_STATUS_LABEL[latestResult.status]}
@@ -157,7 +162,22 @@ function TicketRow({ ticket }: { ticket: Ticket }) {
             <button className="btn small ghost" onClick={() => setOpen((v) => !v)}>
               {open ? "收合" : "詳細"}
             </button>
+            {ticket.can_cancel && (
+              <button className="btn small danger" onClick={() => setCancelling(true)}>
+                取消案件
+              </button>
+            )}
           </div>
+          {cancelling && (
+            <CancelTicketModal
+              ticket={ticket}
+              onClose={() => setCancelling(false)}
+              onDone={() => {
+                setCancelling(false);
+                onChanged();
+              }}
+            />
+          )}
         </td>
       </tr>
 
@@ -166,6 +186,7 @@ function TicketRow({ ticket }: { ticket: Ticket }) {
           <td colSpan={6}>
             {ticket.description && <p className="small">{ticket.description}</p>}
             <PhotoGrid photos={ticket.photos} label="回報照片" />
+            <CancelRecord ticket={ticket} />
 
             {ticket.assignments.length === 0 ? (
               <p className="muted small" style={{ marginTop: 10 }}>

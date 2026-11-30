@@ -18,6 +18,7 @@ import {
   type Ticket,
   type Tree,
 } from "../../api/types";
+import CancelTicketModal, { CancelRecord } from "../../components/CancelTicketModal";
 import TreePicker from "../../components/TreePicker";
 import {
   AsyncBlock,
@@ -39,7 +40,7 @@ import { useAction, useAsync, useDebounced } from "../../lib/hooks";
 
 const PAGE_SIZE = 12;
 
-type Stage = "pending" | "unassigned" | "in_progress" | "resolved" | "";
+type Stage = "pending" | "unassigned" | "in_progress" | "resolved" | "cancelled" | "";
 
 /** 審核及分派案件、檢查處理結果、建立定期維護案件（企畫書 1.1.4-1、1.1.4-2、1.1.4-3）。 */
 export default function AdminTicketsPage() {
@@ -48,6 +49,7 @@ export default function AdminTicketsPage() {
   const [page, setPage] = useState(1);
   const [assignTarget, setAssignTarget] = useState<Ticket | null>(null);
   const [scheduledOpen, setScheduledOpen] = useState(false);
+  const [cancelTarget, setCancelTarget] = useState<Ticket | null>(null);
   const debouncedSearch = useDebounced(search);
   const action = useAction();
 
@@ -82,6 +84,7 @@ export default function AdminTicketsPage() {
             { value: "unassigned", label: "待分派" },
             { value: "in_progress", label: "處理中" },
             { value: "resolved", label: "已結案" },
+            { value: "cancelled", label: "已取消" },
             { value: "", label: "全部" },
           ]}
         />
@@ -127,6 +130,7 @@ export default function AdminTicketsPage() {
                         ticket={ticket}
                         busy={action.busy}
                         onAssign={() => setAssignTarget(ticket)}
+                        onCancel={() => setCancelTarget(ticket)}
                         onReview={(accept) =>
                           action
                             .run(() => reviewTicket(ticket.ticket_id, { action: accept ? "accept" : "reject" }))
@@ -157,6 +161,17 @@ export default function AdminTicketsPage() {
         />
       )}
 
+      {cancelTarget && (
+        <CancelTicketModal
+          ticket={cancelTarget}
+          onClose={() => setCancelTarget(null)}
+          onDone={() => {
+            setCancelTarget(null);
+            state.reload();
+          }}
+        />
+      )}
+
       {scheduledOpen && (
         <ScheduledModal
           onClose={() => setScheduledOpen(false)}
@@ -174,12 +189,14 @@ function TicketRow({
   ticket,
   busy,
   onAssign,
+  onCancel,
   onReview,
   onResolve,
 }: {
   ticket: Ticket;
   busy: boolean;
   onAssign: () => void;
+  onCancel: () => void;
   onReview: (accept: boolean) => void;
   onResolve: () => void;
 }) {
@@ -257,6 +274,11 @@ function TicketRow({
                 結案
               </button>
             )}
+            {ticket.can_cancel && (
+              <button className="btn small danger ghost" disabled={busy} onClick={onCancel}>
+                取消案件
+              </button>
+            )}
             <button className="btn small ghost" onClick={() => setOpen((v) => !v)}>
               {open ? "收合" : "詳細"}
             </button>
@@ -269,6 +291,7 @@ function TicketRow({
           <td colSpan={7}>
             {ticket.description && <p className="small">{ticket.description}</p>}
             <PhotoGrid photos={ticket.photos} label="回報照片" />
+            <CancelRecord ticket={ticket} />
             {ticket.accepted_at && (
               <p className="muted small" style={{ marginTop: 8 }}>
                 受理：{ticket.accepted_by_name} · {formatDateTime(ticket.accepted_at)}

@@ -30,7 +30,7 @@ def general_stats(user):
     return {
         "my_tickets": my_tickets.count(),
         "my_open_tickets": my_tickets.filter(resolved_at__isnull=True).exclude(
-            status=IssueTicket.Status.REJECTED
+            status__in=[IssueTicket.Status.REJECTED, IssueTicket.Status.CANCELLED]
         ).count(),
         "my_adoptions": my_adoptions.filter(released_at__isnull=True).count(),
         "my_pending_logs": CareLog.objects.filter(
@@ -71,7 +71,9 @@ def admin_stats():
         "unassigned_tickets": IssueTicket.objects.filter(
             Q(status=IssueTicket.Status.ACCEPTED, resolved_at__isnull=True) & ~Q(has_assignment)
         ).count(),
-        "pending_results": MaintResult.objects.filter(status=MaintResult.Status.PENDING).count(),
+        "pending_results": MaintResult.objects.filter(status=MaintResult.Status.PENDING).exclude(
+            assignment__ticket__status=IssueTicket.Status.CANCELLED
+        ).count(),
         "pending_applications": AdoptionApplication.objects.filter(
             status=AdoptionApplication.Status.SUBMITTED
         ).count(),

@@ -222,6 +222,10 @@ export interface TicketRow {
   accepted_at: string | null;
   status: TicketStatus;
   resolved_at: string | null;
+  /** 取消紀錄；種子資料省略時視為 null */
+  cancelled_by?: number | null;
+  cancelled_at?: string | null;
+  cancel_reason?: string | null;
 }
 
 export const tickets: TicketRow[] = [

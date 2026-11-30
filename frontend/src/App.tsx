@@ -1,4 +1,4 @@
-import { Route, Routes } from "react-router-dom";
+import { Navigate, Route, Routes } from "react-router-dom";
 
 import { RequireAuth } from "./auth";
 import Layout from "./components/Layout";
@@ -24,7 +24,6 @@ import ReportPage from "./pages/tickets/ReportPage";
 import TreeDetailPage from "./pages/trees/TreeDetailPage";
 import TreeListPage from "./pages/trees/TreeListPage";
 import WishesPage from "./pages/wishes/WishesPage";
-import PlantingPage from "./pages/worker/PlantingPage";
 import WorkerAreaPage from "./pages/worker/WorkerAreaPage";
 
 /**
@@ -99,14 +98,8 @@ export default function App() {
             </RequireAuth>
           }
         />
-        <Route
-          path="worker/planting"
-          element={
-            <RequireAuth roles={["worker"]}>
-              <PlantingPage />
-            </RequireAuth>
-          }
-        />
+        {/* 種植工作已併入待辦工作，舊網址導向 /my/tasks */}
+        <Route path="worker/planting" element={<Navigate to="/my/tasks" replace />} />
 
         {/* 管理員 */}
         <Route

@@ -9,7 +9,9 @@ from rest_framework import serializers
 
 from core.api import PhotoUrlsField, StrictInputSerializer, is_admin
 
+from .models import IssueTicket
 from .selectors import is_superseded, latest_result
+from .services import cancel_error
 
 
 def _name(user):
@@ -64,6 +66,7 @@ def ticket_data(ticket, viewer=None):
         or (ticket.reporter_id is not None and ticket.reporter_id == getattr(viewer, "pk", None))
     )
     assignments = sorted(ticket.assignments.all(), key=lambda a: a.assignment_id, reverse=True)
+    show_cancel_by = show_reporter or (ticket.cancelled_by_id is not None and ticket.cancelled_by_id != ticket.reporter_id)
     return {
         "ticket_id": ticket.ticket_id,
         "tree_id": ticket.tree_id,
@@ -82,6 +85,13 @@ def ticket_data(ticket, viewer=None):
         "accepted_at": ticket.accepted_at,
         "status": ticket.status,
         "resolved_at": ticket.resolved_at,
+        # 取消紀錄；回報人自行取消時，對其他人同樣隱藏身分
+        "cancelled_by": ticket.cancelled_by_id if show_cancel_by else None,
+        "cancelled_by_name": _name(ticket.cancelled_by) if show_cancel_by else None,
+        "cancelled_at": ticket.cancelled_at,
+        "cancel_reason": ticket.cancel_reason,
+        # 目前登入者能否取消（前端據此顯示按鈕）
+        "can_cancel": viewer is not None and cancel_error(ticket, viewer) is None,
         "photos": _photos(ticket),
         "assignments": [assignment_data(a) for a in assignments],
     }
@@ -101,6 +111,9 @@ def assignment_task_data(assignment):
         "ticket_photos": _photos(ticket),
         "latest_status": latest.status if latest else None,
         "resolved": ticket.resolved_at is not None,
+        # 案件已取消時處理人員不需再處理
+        "cancelled": ticket.status == IssueTicket.Status.CANCELLED,
+        "cancel_reason": ticket.cancel_reason,
         # 案件已改派給其他人員時為 true，本分派不能再回報結果
         "superseded": is_superseded(assignment),
     }
@@ -135,6 +148,12 @@ class ScheduledCreateSerializer(StrictInputSerializer):
     tree_id = serializers.IntegerField()
     issue_type = serializers.CharField(max_length=30, required=False, allow_blank=True, default="", trim_whitespace=True)
     description = serializers.CharField(required=False, allow_blank=True, allow_null=True, trim_whitespace=True)
+
+
+class TicketCancelSerializer(StrictInputSerializer):
+    reason = serializers.CharField(max_length=500, trim_whitespace=True, error_messages={
+        "blank": "請說明取消原因。", "required": "請說明取消原因。",
+    })
 
 
 class TicketReviewSerializer(StrictInputSerializer):

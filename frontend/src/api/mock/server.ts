@@ -36,6 +36,7 @@ import type {
   Wish,
   Worker,
   Zipcode,
+  ZipcodeGeo,
 } from "../types";
 import * as seed from "./data";
 
@@ -185,7 +186,24 @@ function currentAdoptionOfTree(treeId: number) {
 }
 
 function openTicketCount(treeId: number): number {
-  return db.tickets.filter((t) => t.tree_id === treeId && t.status !== "rejected" && t.resolved_at === null).length;
+  return db.tickets.filter((t) => t.tree_id === treeId && isOpenTicket(t)).length;
+}
+
+/** 尚未結束的案件（未結案、未不受理、未取消）。 */
+function isOpenTicket(t: seed.TicketRow): boolean {
+  return t.status !== "rejected" && t.status !== "cancelled" && t.resolved_at === null;
+}
+
+/** 與後端 tickets.services.cancel_error 相同：回傳不可取消的原因，可取消則為 null。 */
+function cancelError(t: seed.TicketRow, userId: number | null): string | null {
+  if (t.status === "rejected") return "案件已不受理，無法取消。";
+  if (t.status === "cancelled") return "案件已經取消了。";
+  if (t.resolved_at !== null) return "案件已結案，無法取消。";
+  const user = db.users.find((u) => u.user_id === userId);
+  if (!user) return "請先登入。";
+  if (user.role === "admin") return null;
+  if (t.reporter_id !== null && t.reporter_id === user.user_id) return null;
+  return "只有回報人或管理員可以取消這筆案件。";
 }
 
 function toTree(row: seed.TreeRow): Tree {
@@ -238,6 +256,11 @@ function toTicket(row: seed.TicketRow): Ticket {
     tree_spc_common: tree?.spc_common ?? null,
     reporter_name: userName(row.reporter_id),
     accepted_by_name: userName(row.accepted_by),
+    cancelled_by: row.cancelled_by ?? null,
+    cancelled_by_name: userName(row.cancelled_by ?? null),
+    cancelled_at: row.cancelled_at ?? null,
+    cancel_reason: row.cancel_reason ?? null,
+    can_cancel: cancelError(row, currentUserId) === null,
     photos: db.ticketPhotos.filter((p) => p.ticket_id === row.ticket_id).map((p) => p.photo_url),
     assignments: assignmentsOfTicket(row.ticket_id),
   };
@@ -319,7 +342,7 @@ function openAssignmentCount(userId: number): number {
   return db.assignments.filter((a) => {
     if (a.assignee_id !== userId) return false;
     const ticket = db.tickets.find((t) => t.ticket_id === a.ticket_id);
-    if (!ticket || ticket.resolved_at !== null) return false;
+    if (!ticket || ticket.resolved_at !== null || ticket.status !== "accepted") return false;
     const latest = latestResult(a.assignment_id);
     return !latest || latest.status === "need_more";
   }).length;
@@ -374,6 +397,8 @@ function toAssignmentTask(row: seed.AssignmentRow): AssignmentTask {
     ticket_photos: db.ticketPhotos.filter((p) => p.ticket_id === ticket.ticket_id).map((p) => p.photo_url),
     latest_status: latest?.status ?? null,
     resolved: ticket.resolved_at !== null,
+    cancelled: ticket.status === "cancelled",
+    cancel_reason: ticket.cancel_reason ?? null,
   };
 }
 
@@ -679,14 +704,14 @@ route("GET", "/dashboard/", () => {
   const myTasks = db.assignments.filter((a) => {
     if (a.assignee_id !== user.user_id) return false;
     const ticket = db.tickets.find((t) => t.ticket_id === a.ticket_id);
-    if (!ticket || ticket.resolved_at !== null) return false;
+    if (!ticket || ticket.resolved_at !== null || ticket.status !== "accepted") return false;
     const latest = latestResult(a.assignment_id);
     return !latest || latest.status === "need_more";
   });
 
   result.general = {
     my_tickets: myTickets.length,
-    my_open_tickets: myTickets.filter((t) => t.status !== "rejected" && t.resolved_at === null).length,
+    my_open_tickets: myTickets.filter(isOpenTicket).length,
     my_adoptions: myAdoptionRows.filter((a) => a.released_at === null).length,
     my_pending_logs: db.careLogs.filter(
       (l) => l.status === "submitted" && myAdoptionRows.some((a) => a.application_id === l.application_id),
@@ -743,12 +768,19 @@ route("GET", "/dashboard/", () => {
 
 // ---- 主檔 -------------------------------------------------------
 
-route("GET", "/trees/zipcodes/", () => {
+route("GET", "/trees/zipcodes/", ({ query }) => {
   const list: Zipcode[] = db.zipcodes.map((z) => ({
     ...z,
     tree_count: db.trees.filter((t) => t.zipcode === z.zipcode && t.is_active).length,
   }));
-  return list;
+  if (!flag(query, "geo")) return list;
+  // 與後端相同：以使用中路樹座標的平均值當作該區中心
+  return list.map((z): ZipcodeGeo => {
+    const trees = db.trees.filter((t) => t.zipcode === z.zipcode && t.is_active);
+    if (!trees.length) return { ...z, center_lat: null, center_lng: null };
+    const avg = (xs: number[]) => xs.reduce((a, b) => a + b, 0) / xs.length;
+    return { ...z, center_lat: avg(trees.map((t) => t.latitude)), center_lng: avg(trees.map((t) => t.longitude)) };
+  });
 });
 
 route("GET", "/trees/species/", () => db.species.map(toSpecies));
@@ -943,6 +975,7 @@ route("GET", "/tickets/", ({ query }) => {
     if (stage === "unassigned" && !(t.status === "accepted" && !assigned && t.resolved_at === null)) return false;
     if (stage === "in_progress" && !(t.status === "accepted" && assigned && t.resolved_at === null)) return false;
     if (stage === "resolved" && t.resolved_at === null) return false;
+    if (stage === "cancelled" && t.status !== "cancelled") return false;
     if (search) {
       const tree = db.trees.find((x) => x.tree_id === t.tree_id);
       const hay = `${t.ticket_id} ${t.issue_type} ${t.description ?? ""} ${tree?.address ?? ""}`.toLowerCase();
@@ -962,7 +995,7 @@ route("GET", "/tickets/assignments/mine/", ({ query }) => {
     .filter((a) => a.assignee_id === user.user_id)
     .map(toAssignmentTask)
     .filter((t) => {
-      const finished = t.resolved || t.latest_status === "approved";
+      const finished = t.resolved || t.cancelled || t.latest_status === "approved";
       return done ? finished : !finished;
     })
     .sort((a, b) => a.due_date.localeCompare(b.due_date));
@@ -1000,6 +1033,12 @@ route("GET", "/tickets/results/", ({ query }) => {
   const status = query.get("status") ?? "";
   const rows = db.maintResults
     .filter((r) => !status || r.status === status)
+    // 已取消案件的待檢查結果不需要再檢查
+    .filter((r) => {
+      if (status !== "pending") return true;
+      const a = db.assignments.find((x) => x.assignment_id === r.assignment_id);
+      return db.tickets.find((t) => t.ticket_id === a?.ticket_id)?.status !== "cancelled";
+    })
     .sort((a, b) => b.submitted_at.localeCompare(a.submitted_at))
     .map((r): MaintResultReviewItem => {
       const assignment = db.assignments.find((a) => a.assignment_id === r.assignment_id)!;
@@ -1022,6 +1061,10 @@ route("POST", "/tickets/results/:id/review/", ({ params, body }) => {
   const admin = requireAdmin();
   const row = db.maintResults.find((r) => r.result_id === num(params[0]));
   if (!row) throw notFound("找不到這筆維護結果");
+  const ofAssignment = db.assignments.find((a) => a.assignment_id === row.assignment_id);
+  if (db.tickets.find((t) => t.ticket_id === ofAssignment?.ticket_id)?.status === "cancelled") {
+    throw bad("案件已取消，不需要再檢查維護結果。");
+  }
   const status = str(body, "status");
   if (status !== "approved" && status !== "need_more") throw bad("審核結果只能是通過或需補件");
   row.status = status;
@@ -1164,6 +1207,21 @@ route("POST", "/tickets/:id/assign/", ({ params, body }) => {
     assigned_at: now(),
     due_date: dueDate,
   });
+  return toTicket(row);
+});
+
+route("POST", "/tickets/:id/cancel/", ({ params, body }) => {
+  const user = me();
+  const row = db.tickets.find((t) => t.ticket_id === num(params[0]));
+  if (!row) throw notFound("找不到這筆案件");
+  const reason = str(body, "reason").trim();
+  if (!reason) throw new HttpError(400, "請說明取消原因。", { reason: ["請說明取消原因。"] });
+  const error = cancelError(row, user.user_id);
+  if (error) throw user.role === "admin" || row.reporter_id === user.user_id ? bad(error) : forbidden(error);
+  row.status = "cancelled";
+  row.cancelled_by = user.user_id;
+  row.cancelled_at = now();
+  row.cancel_reason = reason;
   return toTicket(row);
 });
 

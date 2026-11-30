@@ -1,13 +1,15 @@
 import { useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
 
-import { listMyTasks, submitMaintResult } from "../../api/endpoints";
+import { listMyTasks, listWishes, submitMaintResult } from "../../api/endpoints";
 import {
   MAINT_RESULT_STATUS_LABEL,
   MAINT_RESULT_STATUS_TONE,
   TICKET_TYPE_LABEL,
   type AssignmentTask,
+  type Wish,
 } from "../../api/types";
+import { useAuth } from "../../auth";
 import {
   AsyncBlock,
   EmptyState,
@@ -24,6 +26,13 @@ import {
 } from "../../components/ui";
 import { daysUntil, dueText, formatDate, formatDateTime, todayString } from "../../lib/format";
 import { useAction, useAsync } from "../../lib/hooks";
+import PlantingCard from "./PlantingCard";
+import PlantModal from "./PlantModal";
+
+type Kind = "" | "ticket" | "planting";
+
+/** 案件處理與種植工作混在同一個清單，依日期排序（案件用完成期限，種植用核准日）。 */
+type WorkItem = { kind: "ticket"; key: string; date: string; task: AssignmentTask } | { kind: "planting"; key: string; date: string; wish: Wish };
 
 /**
  * 待辦工作（企畫書 1.1.2-5 與 1.1.3-2、1.1.3-3）。
@@ -32,15 +41,49 @@ import { useAction, useAsync } from "../../lib/hooks";
  * 只有要求補件（need_more）的案件會重新出現在待處理清單中。
  */
 export default function MyTasksPage() {
+  const { user } = useAuth();
+  const isWorker = user?.role === "worker";
   const [tab, setTab] = useState<"open" | "done">("open");
+  const [kind, setKind] = useState<Kind>("");
   const [target, setTarget] = useState<AssignmentTask | null>(null);
-  const state = useAsync(() => listMyTasks({ done: tab === "done" }), [tab]);
+  const [plantTarget, setPlantTarget] = useState<Wish | null>(null);
+  const state = useAsync(async (): Promise<WorkItem[]> => {
+    // 種植工作只會指派給維護人員；其他角色不需要查詢
+    const [tasks, wishes] = await Promise.all([
+      listMyTasks({ done: tab === "done" }),
+      isWorker
+        ? listWishes({ assigned_to_me: true, status: tab === "open" ? "approved" : "planted", page_size: 100 })
+        : Promise.resolve(null),
+    ]);
+    const items: WorkItem[] = [
+      ...tasks.map((task) => ({ kind: "ticket" as const, key: `t${task.assignment_id}`, date: task.due_date, task })),
+      ...(wishes?.results ?? []).map((wish) => ({
+        kind: "planting" as const,
+        key: `w${wish.wish_id}`,
+        date: (wish.reviewed_at ?? wish.created_at).slice(0, 10),
+        wish,
+      })),
+    ];
+    // 待處理：最早到期的在前；已完成：最近的在前
+    items.sort((a, b) => (tab === "open" ? a.date.localeCompare(b.date) : b.date.localeCompare(a.date)));
+    return items;
+  }, [tab, isWorker]);
+
+  const items = (state.data ?? []).filter((item) => !kind || item.kind === kind);
+  const counts = {
+    ticket: (state.data ?? []).filter((i) => i.kind === "ticket").length,
+    planting: (state.data ?? []).filter((i) => i.kind === "planting").length,
+  };
 
   return (
     <>
       <PageHeader
         title="待辦工作"
-        description="管理員分派給你的案件。完成後請回報處理內容與照片，管理員檢查通過才算結案。"
+        description={
+          isWorker
+            ? "管理員分派給你的案件與種植工作。案件完成後請回報處理內容與照片，種植完成後請回報新路樹的掛牌編號。"
+            : "管理員分派給你的案件。完成後請回報處理內容與照片，管理員檢查通過才算結案。"
+        }
       />
 
       <Toolbar>
@@ -52,6 +95,17 @@ export default function MyTasksPage() {
             { value: "done", label: "已完成" },
           ]}
         />
+        {isWorker && (
+          <Segmented<Kind>
+            value={kind}
+            onChange={setKind}
+            options={[
+              { value: "", label: "全部" },
+              { value: "ticket", label: "案件處理", count: counts.ticket },
+              { value: "planting", label: "種植工作", count: counts.planting },
+            ]}
+          />
+        )}
       </Toolbar>
 
       <AsyncBlock
@@ -59,17 +113,25 @@ export default function MyTasksPage() {
         empty={
           <EmptyState
             title={tab === "open" ? "目前沒有待處理的工作" : "還沒有已完成的工作"}
-            hint={tab === "open" ? "管理員分派案件後會出現在這裡。" : undefined}
+            hint={tab === "open" ? "管理員分派案件或種植工作後會出現在這裡。" : undefined}
           />
         }
       >
-        {(tasks) => (
-          <div className="stack">
-            {tasks.map((task) => (
-              <TaskCard key={task.assignment_id} task={task} onReport={() => setTarget(task)} />
-            ))}
-          </div>
-        )}
+        {() =>
+          items.length === 0 ? (
+            <EmptyState title={tab === "open" ? "目前沒有待處理的工作" : "還沒有已完成的工作"} />
+          ) : (
+            <div className="stack">
+              {items.map((item) =>
+                item.kind === "ticket" ? (
+                  <TaskCard key={item.key} task={item.task} onReport={() => setTarget(item.task)} />
+                ) : (
+                  <PlantingCard key={item.key} wish={item.wish} onPlant={() => setPlantTarget(item.wish)} />
+                ),
+              )}
+            </div>
+          )
+        }
       </AsyncBlock>
 
       {target && (
@@ -82,12 +144,24 @@ export default function MyTasksPage() {
           }}
         />
       )}
+
+      {plantTarget && (
+        <PlantModal
+          wish={plantTarget}
+          onClose={() => setPlantTarget(null)}
+          onDone={() => {
+            setPlantTarget(null);
+            state.reload();
+          }}
+        />
+      )}
     </>
   );
 }
 
 function TaskCard({ task, onReport }: { task: AssignmentTask; onReport: () => void }) {
-  const overdue = !task.resolved && task.latest_status !== "approved" && daysUntil(task.due_date) < 0;
+  const closed = task.resolved || task.cancelled || Boolean(task.superseded);
+  const overdue = !closed && task.latest_status !== "approved" && daysUntil(task.due_date) < 0;
   const needMore = task.latest_status === "need_more";
   const waiting = task.latest_status === "pending";
 
@@ -100,6 +174,7 @@ function TaskCard({ task, onReport }: { task: AssignmentTask; onReport: () => vo
             <span>{task.issue_type}</span>
             {task.ticket_type === "scheduled" && <Pill>{TICKET_TYPE_LABEL.scheduled}</Pill>}
             {task.resolved && <Pill tone="ok">已結案</Pill>}
+            {task.cancelled && <Pill>案件已取消</Pill>}
             {needMore && <Pill tone="warn">需補件</Pill>}
             {waiting && <Pill tone="info">等待檢查</Pill>}
             {overdue && <Pill tone="error">{dueText(task.due_date)}</Pill>}
@@ -109,7 +184,7 @@ function TaskCard({ task, onReport }: { task: AssignmentTask; onReport: () => vo
           </p>
         </div>
         <div className="inline">
-          {!task.resolved && (
+          {!closed && task.latest_status !== "approved" && task.latest_status !== "pending" && (
             <button className="btn primary small" onClick={onReport}>
               {needMore ? "重新回報" : task.results.length ? "補充回報" : "回報處理結果"}
             </button>
@@ -118,6 +193,11 @@ function TaskCard({ task, onReport }: { task: AssignmentTask; onReport: () => vo
       </div>
 
       {task.description && <p className="small" style={{ marginTop: 10 }}>{task.description}</p>}
+      {task.cancelled && task.cancel_reason && (
+        <div className="note small" style={{ marginTop: 8 }}>
+          案件已取消，不需要再處理。原因：{task.cancel_reason}
+        </div>
+      )}
 
       <div className="inline small muted" style={{ marginTop: 8 }}>
         <span>分派人：{task.assigned_by_name}</span>

@@ -1,12 +1,11 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
-import { listWorkers, listZipcodes, unlockWorkerArea, updateWorkerArea } from "../../api/endpoints";
+import { listWorkers, listZipcodes, listZipcodesGeo, unlockWorkerArea, updateWorkerArea } from "../../api/endpoints";
 import { AREA_SOURCE_LABEL, EMPLOYMENT_TYPE_LABEL, type Worker } from "../../api/types";
 import {
   AsyncBlock,
   EmptyState,
   ErrorNote,
-  Field,
   InfoNote,
   Modal,
   Panel,
@@ -15,6 +14,8 @@ import {
   Section,
   TableWrap,
 } from "../../components/ui";
+import ZipcodeAreaPicker from "../../components/map/ZipcodeAreaPicker";
+import { FieldBox } from "./userForm";
 import { formatDateTime } from "../../lib/format";
 import { useAction, useAsync } from "../../lib/hooks";
 
@@ -142,6 +143,7 @@ export default function AdminWorkersPage() {
       {target && (
         <AreaModal
           worker={target}
+          others={workers.data ?? []}
           onClose={() => setTarget(null)}
           onDone={() => {
             setTarget(null);
@@ -153,19 +155,36 @@ export default function AdminWorkersPage() {
   );
 }
 
-function AreaModal({ worker, onClose, onDone }: { worker: Worker; onClose: () => void; onDone: () => void }) {
-  const zipcodes = useAsync(() => listZipcodes(), []);
+function AreaModal({
+  worker,
+  others,
+  onClose,
+  onDone,
+}: {
+  worker: Worker;
+  /** 其他維護人員，用來顯示各區目前的人力 */
+  others: Worker[];
+  onClose: () => void;
+  onDone: () => void;
+}) {
+  const zipcodes = useAsync(() => listZipcodesGeo(), []);
   const [selected, setSelected] = useState<string[]>(worker.zipcodes);
   const action = useAction();
 
   useEffect(() => setSelected(worker.zipcodes), [worker]);
 
-  function toggle(zipcode: string) {
-    setSelected((prev) => (prev.includes(zipcode) ? prev.filter((z) => z !== zipcode) : [...prev, zipcode]));
-  }
+  // 各郵遞區號除了這位人員以外有幾人負責；地圖上以紅框標出無人負責的區域
+  const coverage = useMemo(() => {
+    const counts: Record<string, number> = {};
+    for (const w of others) {
+      if (w.user_id === worker.user_id) continue;
+      for (const z of w.zipcodes) counts[z] = (counts[z] ?? 0) + 1;
+    }
+    return counts;
+  }, [others, worker.user_id]);
 
   return (
-    <Modal title={`指定 ${worker.name} 的服務範圍`} onClose={onClose} width={620}>
+    <Modal title={`指定 ${worker.name} 的服務範圍`} onClose={onClose} width={920}>
       <InfoNote>
         指定後會以這裡勾選的範圍取代該人員原有的設定，並鎖定其自行修改的權限，直到管理員解除鎖定為止。
       </InfoNote>
@@ -173,24 +192,9 @@ function AreaModal({ worker, onClose, onDone }: { worker: Worker; onClose: () =>
       <AsyncBlock state={zipcodes}>
         {(list) => (
           <div className="form" style={{ marginTop: 14 }}>
-            <Field label="可服務的郵遞區號" required>
-              <div className="check-grid">
-                {list.map((z) => {
-                  const on = selected.includes(z.zipcode);
-                  return (
-                    <label key={z.zipcode} className={`check-card${on ? " on" : ""}`}>
-                      <input type="checkbox" checked={on} onChange={() => toggle(z.zipcode)} />
-                      <span>
-                        <strong>{z.zipcode}</strong>
-                        <span className="muted small" style={{ display: "block" }}>
-                          {z.borough} · {z.tree_count} 棵
-                        </span>
-                      </span>
-                    </label>
-                  );
-                })}
-              </div>
-            </Field>
+            <FieldBox label="可服務的郵遞區號" required hint="人數為「其他」維護人員的負責人數；紅框代表目前沒有其他人負責。">
+              <ZipcodeAreaPicker zipcodes={list} value={selected} onChange={setSelected} coverage={coverage} />
+            </FieldBox>
 
             {action.error && <ErrorNote message={action.error} />}
 

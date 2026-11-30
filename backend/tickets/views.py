@@ -18,10 +18,11 @@ from . import selectors, services
 from .models import Assignment, IssueTicket, MaintResult
 from .serializers import (
     AssignmentCreateSerializer, ResultCreateSerializer, ResultReviewSerializer, ScheduledCreateSerializer,
+    TicketCancelSerializer,
     TicketCreateSerializer, TicketReviewSerializer, assignment_task_data, result_review_data, ticket_data,
 )
 
-STAGES = ("pending", "unassigned", "in_progress", "resolved")
+STAGES = ("pending", "unassigned", "in_progress", "resolved", "cancelled")
 
 
 def _ticket_response(ticket_id, viewer, code=status.HTTP_200_OK):
@@ -63,6 +64,7 @@ class TicketListCreateView(APIView):
                 "unassigned": lambda q: q.filter(accepted_open & ~Q(assigned)),
                 "in_progress": lambda q: q.filter(accepted_open & Q(assigned)),
                 "resolved": lambda q: q.filter(resolved_at__isnull=False),
+                "cancelled": lambda q: q.filter(status=IssueTicket.Status.CANCELLED),
             }[stage](queryset)
 
         search = request.query_params.get("search", "").strip()
@@ -113,6 +115,17 @@ class TicketReviewView(APIView):
     def post(self, request, ticket_id):
         data = validated(TicketReviewSerializer, request)
         services.review_ticket(admin=request.user, ticket_id=ticket_id, action=data["action"])
+        return _ticket_response(ticket_id, request.user)
+
+
+class TicketCancelView(APIView):
+    """POST {reason}：回報人（自己具名的回報）或管理員取消尚未結束的案件，保留取消紀錄。"""
+
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request, ticket_id):
+        data = validated(TicketCancelSerializer, request)
+        services.cancel_ticket(user=request.user, ticket_id=ticket_id, reason=data["reason"])
         return _ticket_response(ticket_id, request.user)
 
 
@@ -184,6 +197,9 @@ class ResultListView(APIView):
 
     def get(self, request):
         queryset = status_filter(request, selectors.results_queryset(), MaintResult.Status.values)
+        if request.query_params.get("status") == MaintResult.Status.PENDING:
+            # 已取消案件的結果不需要再檢查
+            queryset = queryset.exclude(assignment__ticket__status=IssueTicket.Status.CANCELLED)
         ticket_id = int_param(request, "ticket_id")
         if ticket_id is not None:
             queryset = queryset.filter(assignment__ticket_id=ticket_id)

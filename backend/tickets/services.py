@@ -6,6 +6,7 @@
 - 1.1.4-3 建立定期維護案件                 → create_scheduled
 - 1.1.3-3 / 1.1.2-5 回報維護結果           → submit_result
 - 1.1.4-2 檢查案件處理結果、確認完成       → review_result / resolve_ticket
+- 取消案件（回報人或管理員，結案前任何階段） → cancel_ticket
 """
 
 from django.db import transaction
@@ -125,6 +126,48 @@ def resolve_ticket(*, ticket_id):
     return ticket
 
 
+CLOSED_STATUS_MESSAGE = {
+    IssueTicket.Status.REJECTED: "案件已不受理，無法取消。",
+    IssueTicket.Status.CANCELLED: "案件已經取消了。",
+}
+
+
+def cancel_error(ticket, user):
+    """回傳不可取消的原因；可取消則回傳 None。
+
+    - 管理員：任何尚未結束的案件（含定期維護、匿名回報）
+    - 回報人：自己具名提出的回報，不論是否已受理、分派或等待檢查
+    - 已結案（resolved）、不受理、已取消的案件不能再取消，避免竄改已完成的紀錄
+    """
+    if ticket.status in CLOSED_STATUS_MESSAGE:
+        return CLOSED_STATUS_MESSAGE[ticket.status]
+    if ticket.resolved_at is not None:
+        return "案件已結案，無法取消。"
+    if user is None or not user.is_authenticated:
+        return "請先登入。"
+    if user.role == User.Role.ADMIN:
+        return None
+    if ticket.reporter_id is not None and ticket.reporter_id == user.pk:
+        return None
+    return "只有回報人或管理員可以取消這筆案件。"
+
+
+@transaction.atomic
+def cancel_ticket(*, user, ticket_id, reason):
+    """取消案件：狀態改為 cancelled，記錄取消者、時間與原因；分派與維護結果保留作為歷史。"""
+    ticket = get_or_404(IssueTicket.objects.select_for_update(), "找不到這筆案件。", pk=ticket_id)
+    error = cancel_error(ticket, user)
+    if error:
+        is_owner = user.role == User.Role.ADMIN or ticket.reporter_id == user.pk
+        raise BusinessRuleError(error) if is_owner else PermissionDenied(error)
+    ticket.status = IssueTicket.Status.CANCELLED
+    ticket.cancelled_by = user
+    ticket.cancelled_at = timezone.now()
+    ticket.cancel_reason = reason
+    ticket.save(update_fields=["status", "cancelled_by", "cancelled_at", "cancel_reason"])
+    return ticket
+
+
 @transaction.atomic
 def submit_result(*, user, assignment_id, work_date, content, note=None, photo_urls=()):
     assignment = get_or_404(Assignment.objects.select_related("ticket"), "找不到這筆分派。", pk=assignment_id)
@@ -153,9 +196,13 @@ def submit_result(*, user, assignment_id, work_date, content, note=None, photo_u
 
 @transaction.atomic
 def review_result(*, admin, result_id, status, review_comment=None):
-    result = get_or_404(MaintResult.objects.select_for_update(), "找不到這筆維護結果。", pk=result_id)
+    result = get_or_404(
+        MaintResult.objects.select_for_update().select_related("assignment__ticket"), "找不到這筆維護結果。", pk=result_id
+    )
     if result.status != MaintResult.Status.PENDING:
         raise BusinessRuleError("此結果已檢查過。")
+    if result.assignment.ticket.status == IssueTicket.Status.CANCELLED:
+        raise BusinessRuleError("案件已取消，不需要再檢查維護結果。")
     result.status = status
     result.review_comment = (review_comment or "").strip() or None
     result.reviewed_by = admin

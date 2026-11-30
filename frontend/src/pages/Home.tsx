@@ -77,7 +77,7 @@ function Dashboard() {
                   <LinkMetric to="/my/tasks" label="待處理案件" value={data.worker.open_tasks} tone={data.worker.open_tasks ? "info" : "ok"} />
                   <LinkMetric to="/my/tasks" label="已逾期" value={data.worker.overdue_tasks} tone={data.worker.overdue_tasks ? "error" : "ok"} />
                   <LinkMetric to="/my/tasks" label="需補件" value={data.worker.need_more_results} tone={data.worker.need_more_results ? "warn" : undefined} />
-                  <LinkMetric to="/worker/planting" label="待種植許願" value={data.worker.planting_tasks} />
+                  <LinkMetric to="/my/tasks" label="待種植許願" value={data.worker.planting_tasks} />
                   <LinkMetric
                     to="/worker/area"
                     label="服務郵遞區號"

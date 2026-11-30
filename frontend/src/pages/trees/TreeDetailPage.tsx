@@ -30,6 +30,7 @@ import {
 } from "../../components/ui";
 import { formatCoord, formatDate, formatDateTime } from "../../lib/format";
 import { useAction, useAsync } from "../../lib/hooks";
+import CancelTicketModal, { CancelRecord } from "../../components/CancelTicketModal";
 
 export default function TreeDetailPage() {
   const { treeId } = useParams();
@@ -92,7 +93,7 @@ export default function TreeDetailPage() {
                 ) : (
                   <div className="stack">
                     {tree.tickets.map((ticket) => (
-                      <TicketCard key={ticket.ticket_id} ticket={ticket} />
+                      <TicketCard key={ticket.ticket_id} ticket={ticket} onChanged={state.reload} />
                     ))}
                   </div>
                 )}
@@ -184,8 +185,9 @@ export default function TreeDetailPage() {
 }
 
 /** 單一案件卡片：基本資訊 + 分派與維護結果的處理歷程。 */
-function TicketCard({ ticket }: { ticket: Ticket }) {
+function TicketCard({ ticket, onChanged }: { ticket: Ticket; onChanged: () => void }) {
   const [open, setOpen] = useState(false);
+  const [cancelling, setCancelling] = useState(false);
   const hasDetail = ticket.assignments.length > 0 || ticket.photos.length > 0;
 
   return (
@@ -198,10 +200,28 @@ function TicketCard({ ticket }: { ticket: Ticket }) {
           {ticket.resolved_at && <Pill tone="ok">已完成</Pill>}
           {ticket.ticket_type === "scheduled" && <Pill>{TICKET_TYPE_LABEL.scheduled}</Pill>}
         </div>
-        <span className="muted small">{formatDateTime(ticket.created_at)}</span>
+        <span className="inline">
+          {ticket.can_cancel && (
+            <button className="btn small danger ghost" onClick={() => setCancelling(true)}>
+              取消案件
+            </button>
+          )}
+          <span className="muted small">{formatDateTime(ticket.created_at)}</span>
+        </span>
       </div>
 
       {ticket.description && <p className="small" style={{ marginTop: 8 }}>{ticket.description}</p>}
+      <CancelRecord ticket={ticket} />
+      {cancelling && (
+        <CancelTicketModal
+          ticket={ticket}
+          onClose={() => setCancelling(false)}
+          onDone={() => {
+            setCancelling(false);
+            onChanged();
+          }}
+        />
+      )}
 
       <p className="muted small" style={{ marginTop: 6 }}>
         回報人：{ticket.reporter_name ?? (ticket.ticket_type === "scheduled" ? "系統建立" : "匿名")}
