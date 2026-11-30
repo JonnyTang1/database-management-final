@@ -72,6 +72,7 @@
 | GET | `/api/auth/me/` | 目前登入者，未登入回 `{"user": null}` |
 | POST | `/api/auth/login/` | `{email, password}` |
 | POST | `/api/auth/logout/` | — |
+| POST | `/api/auth/register/` | 公開註冊 `{name, email, password}`：只能建立 `role = 'general'`，成功回 201 `{user}` 並直接登入；需 CSRF，同一 IP 每小時 20 次（`DJANGO_REGISTER_RATE`），已登入時回 400 |
 
 `/api/auth/me/` 的 `user` 需要多回兩個欄位供前端使用：`account_status`、`last_login`。
 
@@ -335,6 +336,30 @@ mock 以「最近的一棵既有路樹」近似，後端可改用實際的 GIS �
 更新範圍的做法是整批覆寫：刪掉該人員的 `WORKER_AREA` 再插入新的；空陣列回 400。
 
 ---
+
+### 個人資料與使用者管理 USERS
+
+email 一律轉小寫，比對重複時不分大小寫；密碼依 Django 的 `AUTH_PASSWORD_VALIDATORS` 檢查
+（至少 8 字元、不可全為數字、不可過於常見或與姓名 / email 太相似），錯誤放在對應欄位，例如 `{"password": ["..."]}`。
+
+| 方法 | 路徑 | 說明 |
+|---|---|---|
+| GET | `/api/accounts/me/` | 登入者：`{user}`（與 `/api/auth/me/` 相同） |
+| PATCH | `/api/accounts/me/` | 登入者：`{name?, email?}`；其他欄位（如 `role`）回 400 |
+| POST | `/api/accounts/me/password/` | 登入者：`{current_password, new_password}`；目前密碼錯誤回 400 `{current_password}`；成功後其他裝置的 session 失效、目前的保留 |
+| GET | `/api/accounts/users/?search=&role=&account_status=&page=&page_size=` | 管理員：`Page<ManagedUser>`，`search` 比對姓名、email、編號 |
+| POST | `/api/accounts/users/` | 管理員：`{name, email, role, account_status, employment_type?, password}`；`role = 'worker'` 時 `employment_type` 必填，並同時建立 `WORKER`（`area_source = 'self'`） |
+| GET | `/api/accounts/users/<id>/` | 管理員：`ManagedUser` |
+| PATCH | `/api/accounts/users/<id>/` | 管理員：可改 `name`、`email`、`role`、`account_status`、`employment_type`；不可改密碼 |
+| POST | `/api/accounts/users/<id>/password/` | 管理員重設密碼 `{new_password}`（不需舊密碼） |
+
+`ManagedUser`：`{user_id, name, email, role, account_status, last_login, employment_type}`，`employment_type` 只有維護人員有值。
+
+商業規則（違反時回 400 `{detail}`）：
+
+- 帳號**不提供刪除**（回報、認養、分派等紀錄都參照 `USERS`），不再使用時改為 `account_status = 'disabled'`；停用後無法登入，既有的 session 也會失效
+- 管理員不能變更自己的角色，也不能停用自己，避免系統沒有可用的管理員
+- 已有 `WORKER` 資料的帳號不能改成其他角色（服務範圍與分派紀錄依附在上面）；改成維護人員時建立 `WORKER`
 
 ## 13. 照片上傳
 

@@ -2,7 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useState, type React
 import { Navigate, useLocation } from "react-router-dom";
 
 import { api, ensureCsrf } from "./api/client";
-import type { Role, User } from "./api/types";
+import type { RegisterInput, Role, User } from "./api/types";
 
 export type { Role, User };
 
@@ -11,6 +11,10 @@ interface AuthState {
   loading: boolean;
   login: (email: string, password: string) => Promise<void>;
   logout: () => Promise<void>;
+  /** 公開註冊：建立一般使用者後直接登入 */
+  register: (body: RegisterInput) => Promise<void>;
+  /** 個人資料更新後同步目前登入者 */
+  setUser: (user: User) => void;
 }
 
 const AuthContext = createContext<AuthState | null>(null);
@@ -39,7 +43,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setUser(null);
   }, []);
 
-  return <AuthContext.Provider value={{ user, loading, login, logout }}>{children}</AuthContext.Provider>;
+  const register = useCallback(async (body: RegisterInput) => {
+    await ensureCsrf();
+    const res = await api.post<{ user: User }>("/auth/register/", body);
+    setUser(res.user);
+  }, []);
+
+  return (
+    <AuthContext.Provider value={{ user, loading, login, logout, register, setUser }}>{children}</AuthContext.Provider>
+  );
 }
 
 export function useAuth(): AuthState {

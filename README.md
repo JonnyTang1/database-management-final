@@ -100,7 +100,8 @@ cd backend && pip install -r requirements.txt && DJANGO_USE_SQLITE=1 DJANGO_DEBU
 | `/api/health/`、`/api/csrf/`、`/api/auth/…` | `core/` | 健康檢查、CSRF、登入 / 登出（Django session） |
 | `/api/dashboard/` | `core/dashboard.py` | 首頁統計（依角色） |
 | `/api/uploads/` | `core/uploads.py` | 上傳照片，回傳 `photo_url` |
-| `/api/accounts/…` | `accounts/` | 維護人員清單、服務範圍（自行設定 / 管理員指定並鎖定 / 解除鎖定） |
+| `/api/auth/register/` | `accounts/user_views.py` | 公開註冊（一般使用者，成功後直接登入） |
+| `/api/accounts/…` | `accounts/` | 個人資料與變更密碼（`me/`）、使用者管理（`users/`）、維護人員清單、服務範圍（自行設定 / 管理員指定並鎖定 / 解除鎖定） |
 | `/api/trees/…` | `trees/` | 郵遞區號、樹種、路樹查詢與管理（軟刪除 / 還原）、地圖檢索（`map/?bbox=`） |
 | `/api/tickets/…` | `tickets/` | 問題回報（具名 / 匿名）、定期維護、審核、分派、維護結果與檢查、結案 |
 
@@ -146,6 +147,8 @@ cd backend && pip install -r requirements.txt && DJANGO_USE_SQLITE=1 DJANGO_DEBU
 | 角色 | 頁面 | 路徑 | 對應功能 |
 |---|---|---|---|
 | 所有人 | 路樹查詢 / 詳情 | `/trees`、`/trees/:id` | 依地區、樹種、健康狀態查詢；詳情含案件紀錄與認養歷程 |
+| 所有人 | 註冊 | `/register` | 公開註冊一般使用者帳號（維護人員與管理員由管理員建立） |
+| 登入者 | 個人資料 | `/profile` | 修改姓名、電子郵件與密碼（點右上角的名字進入） |
 | 所有人 | 我要回報 | `/report` | 1.1.2-1 新增問題回報（具名 / 匿名、上傳照片；未登入一律匿名） |
 | 一般使用者 | 我的案件 | `/my/tickets` | 1.1.2-2 查詢案件處理進度 |
 | 一般使用者 | 我的認養 | `/my/adoptions` | 1.1.2-3 申請認養、1.1.2-4 提交及查詢維護日誌、積分與違規 |
@@ -161,6 +164,7 @@ cd backend && pip install -r requirements.txt && DJANGO_USE_SQLITE=1 DJANGO_DEBU
 | 管理員 | 停權管理 | `/manage/suspensions` | 1.1.4-7 管理認養停權 |
 | 管理員 | 種樹許願審核 | `/manage/wishes` | 1.1.4-9 審核及分派種樹許願 |
 | 管理員 | 維護人員範圍 | `/manage/workers` | 1.1.4-6 指定維護人員的維護範圍 |
+| 管理員 | 使用者管理 | `/manage/users`、`/manage/users/new` | 查詢、建立使用者（任何角色）、編輯角色與狀態、停用 / 啟用、重設密碼 |
 | 管理員 | 路樹管理 | `/manage/trees` | 1.1.4-8 管理路樹資料（軟刪除） |
 
 ### 地圖檢索

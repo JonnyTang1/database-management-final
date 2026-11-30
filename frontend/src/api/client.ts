@@ -114,3 +114,19 @@ export function errorMessage(err: unknown): string {
   }
   return err instanceof Error ? err.message : "未知錯誤";
 }
+
+/**
+ * 取出 DRF 的欄位錯誤（{"email": ["..."]}），讓表單在對應欄位下方顯示；
+ * `detail` 與 `non_field_errors` 放在 `_form`。
+ */
+export function fieldErrors(err: unknown): Record<string, string> {
+  if (!(err instanceof ApiError) || !err.data || typeof err.data !== "object") {
+    return { _form: errorMessage(err) };
+  }
+  const out: Record<string, string> = {};
+  for (const [key, value] of Object.entries(err.data as Record<string, unknown>)) {
+    const text = Array.isArray(value) ? value.join("、") : String(value);
+    out[key === "detail" || key === "non_field_errors" ? "_form" : key] = text;
+  }
+  return out;
+}

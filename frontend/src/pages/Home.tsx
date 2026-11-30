@@ -21,9 +21,14 @@ function Welcome() {
         title="路樹維護系統"
         description="民眾回報路樹問題、申請認養並記錄照護情形；維護人員接收派工、回報處理結果；管理員審核案件、分派工作與管理認養。"
         actions={
-          <Link className="btn primary" to="/login">
-            登入
-          </Link>
+          <div className="btn-row">
+            <Link className="btn" to="/register">
+              註冊帳號
+            </Link>
+            <Link className="btn primary" to="/login">
+              登入
+            </Link>
+          </div>
         }
       />
 

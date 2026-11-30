@@ -5,6 +5,10 @@ import Layout from "./components/Layout";
 import Home from "./pages/Home";
 import LoginPage from "./pages/LoginPage";
 import NotFound from "./pages/NotFound";
+import RegisterPage from "./pages/RegisterPage";
+import ProfilePage from "./pages/account/ProfilePage";
+import AdminUserCreatePage from "./pages/admin/AdminUserCreatePage";
+import AdminUsersPage from "./pages/admin/AdminUsersPage";
 import MyAdoptionsPage from "./pages/adoptions/MyAdoptionsPage";
 import AdminAdoptionsPage from "./pages/admin/AdminAdoptionsPage";
 import AdminCareLogsPage from "./pages/admin/AdminCareLogsPage";
@@ -34,6 +38,7 @@ export default function App() {
     <Routes>
       {/* 登入頁不套用 Layout，整頁置中 */}
       <Route path="login" element={<LoginPage />} />
+      <Route path="register" element={<RegisterPage />} />
 
       <Route element={<Layout />}>
         {/* 公開 */}
@@ -65,6 +70,14 @@ export default function App() {
           element={
             <RequireAuth>
               <MyTasksPage />
+            </RequireAuth>
+          }
+        />
+        <Route
+          path="profile"
+          element={
+            <RequireAuth>
+              <ProfilePage />
             </RequireAuth>
           }
         />
@@ -149,6 +162,22 @@ export default function App() {
           element={
             <RequireAuth roles={["admin"]}>
               <AdminWorkersPage />
+            </RequireAuth>
+          }
+        />
+        <Route
+          path="manage/users"
+          element={
+            <RequireAuth roles={["admin"]}>
+              <AdminUsersPage />
+            </RequireAuth>
+          }
+        />
+        <Route
+          path="manage/users/new"
+          element={
+            <RequireAuth roles={["admin"]}>
+              <AdminUserCreatePage />
             </RequireAuth>
           }
         />

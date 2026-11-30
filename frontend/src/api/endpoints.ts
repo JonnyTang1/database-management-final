@@ -7,6 +7,7 @@
 
 import { api } from "./client";
 import type {
+  AccountStatus,
   AdopterSummary,
   Adoption,
   AdoptionApplication,
@@ -18,12 +19,15 @@ import type {
   CareLogStatus,
   Dashboard,
   MaintResultInput,
+  ManagedUser,
+  ManagedUserInput,
   MapTreeResponse,
   MapWish,
   MaintResultReviewItem,
   MaintResultStatus,
   Page,
   PlantInput,
+  Role,
   ScheduledTicketInput,
   SpeciesTrait,
   Suspension,
@@ -35,6 +39,7 @@ import type {
   Tree,
   TreeDetail,
   TreeInput,
+  User,
   UserBrief,
   Violation,
   ViolationInput,
@@ -55,6 +60,30 @@ function qs(params: Record<string, string | number | boolean | undefined | null>
   const str = search.toString();
   return str ? `?${str}` : "";
 }
+
+// ---------------------------------------------------------------- 帳號
+
+/** 個人資料（姓名、email）；角色與帳號狀態只有管理員能改。 */
+export const updateMyProfile = (body: { name?: string; email?: string }) =>
+  api.patch<{ user: User }>("/accounts/me/", body);
+export const changeMyPassword = (body: { current_password: string; new_password: string }) =>
+  api.post<{ detail: string }>("/accounts/me/password/", body);
+
+export interface UserQuery {
+  search?: string;
+  role?: Role | "";
+  account_status?: AccountStatus | "";
+  page?: number;
+  page_size?: number;
+}
+
+export const listUsers = (query: UserQuery = {}) => api.get<Page<ManagedUser>>(`/accounts/users/${qs({ ...query })}`);
+export const getUser = (userId: number) => api.get<ManagedUser>(`/accounts/users/${userId}/`);
+export const createUser = (body: ManagedUserInput) => api.post<ManagedUser>("/accounts/users/", body);
+export const updateUser = (userId: number, body: Partial<ManagedUserInput>) =>
+  api.patch<ManagedUser>(`/accounts/users/${userId}/`, body);
+export const resetUserPassword = (userId: number, body: { new_password: string }) =>
+  api.post<{ detail: string }>(`/accounts/users/${userId}/password/`, body);
 
 // ---------------------------------------------------------------- 儀表板
 

@@ -202,6 +202,34 @@ export interface User {
   is_staff: boolean;
 }
 
+/** 管理員檢視的使用者（GET /api/accounts/users/）；維護人員附聘用類型。 */
+export interface ManagedUser {
+  user_id: number;
+  name: string;
+  email: string;
+  role: Role;
+  account_status: AccountStatus;
+  last_login: string | null;
+  employment_type: EmploymentType | null;
+}
+
+export interface ManagedUserInput {
+  name: string;
+  email: string;
+  role: Role;
+  account_status: AccountStatus;
+  /** role === "worker" 時必填 */
+  employment_type?: EmploymentType | null;
+  /** 只在建立時使用；之後改用重設密碼 */
+  password?: string;
+}
+
+export interface RegisterInput {
+  name: string;
+  email: string;
+  password: string;
+}
+
 export interface Worker {
   user_id: number;
   name: string;

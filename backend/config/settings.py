@@ -136,6 +136,13 @@ REST_FRAMEWORK = {
     ],
     # latitude / longitude / mature_height 以數字回傳（見 docs/frontend-api.md §0）
     "COERCE_DECIMAL_TO_STRING": False,
+    # 公開註冊限制同一 IP 的頻率，避免大量建立帳號
+    "DEFAULT_THROTTLE_RATES": {
+        "register": os.environ.get("DJANGO_REGISTER_RATE", "20/hour"),
+    },
+    # 位於 nginx 之後，用 X-Forwarded-For 最後一段（nginx 看到的來源）辨識用戶端 IP；
+    # 否則所有請求的 REMOTE_ADDR 都是 nginx，會共用同一個頻率限制
+    "NUM_PROXIES": int(os.environ.get("DJANGO_NUM_PROXIES", "1")),
     "DEFAULT_RENDERER_CLASSES": [
         "rest_framework.renderers.JSONRenderer",
         *(["rest_framework.renderers.BrowsableAPIRenderer"] if DEBUG else []),

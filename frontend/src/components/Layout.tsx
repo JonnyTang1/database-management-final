@@ -51,6 +51,7 @@ const MENUS: { label: string; roles: Role[]; prefix: string; items: NavItem[] }[
       { label: "停權管理", to: "/manage/suspensions" },
       { label: "種樹許願審核", to: "/manage/wishes" },
       { label: "維護人員範圍", to: "/manage/workers" },
+      { label: "使用者管理", to: "/manage/users" },
       { label: "路樹管理", to: "/manage/trees" },
       { label: "資料後台（Django）", to: "/admin/", external: true },
     ],
@@ -100,21 +101,28 @@ export default function Layout() {
         {!loading &&
           (user ? (
             <div className="user">
-              <span className="avatar" aria-hidden="true">
-                {user.name.slice(0, 1)}
-              </span>
-              <span className="user-name">
-                <b>{user.name}</b>
-                <span>{ROLE_LABEL[user.role]}</span>
-              </span>
+              <Link className="user-link" to="/profile" title="個人資料">
+                <span className="avatar" aria-hidden="true">
+                  {user.name.slice(0, 1)}
+                </span>
+                <span className="user-name">
+                  <b>{user.name}</b>
+                  <span>{ROLE_LABEL[user.role]}</span>
+                </span>
+              </Link>
               <button className="btn small ghost" onClick={() => logout()}>
                 登出
               </button>
             </div>
           ) : (
-            <Link className="btn small primary" to="/login">
-              登入
-            </Link>
+            <div className="user">
+              <Link className="btn small ghost" to="/register">
+                註冊
+              </Link>
+              <Link className="btn small primary" to="/login">
+                登入
+              </Link>
+            </div>
           ))}
       </header>
 

@@ -41,7 +41,7 @@ class CsrfView(APIView):
         return Response({"detail": "CSRF cookie set"})
 
 
-def _user_payload(user):
+def user_payload(user):
     return {
         "user_id": user.user_id,
         "name": user.name,
@@ -60,7 +60,7 @@ class MeView(APIView):
 
     def get(self, request):
         user = request.user
-        return Response({"user": _user_payload(user) if user.is_authenticated else None})
+        return Response({"user": user_payload(user) if user.is_authenticated else None})
 
 
 
@@ -79,7 +79,7 @@ class LoginView(APIView):
         if user is None:
             return Response({"detail": "電子郵件或密碼錯誤"}, status=status.HTTP_400_BAD_REQUEST)
         login(request, user)
-        return Response({"user": _user_payload(user)})
+        return Response({"user": user_payload(user)})
 
 
 class LogoutView(APIView):

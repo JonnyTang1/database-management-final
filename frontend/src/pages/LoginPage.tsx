@@ -122,6 +122,12 @@ export default function LoginPage() {
           </>
         )}
 
+        {!toAdmin && !user && (
+          <p className="center small">
+            還沒有帳號？
+            <Link to={next === "/" ? "/register" : `/register?next=${encodeURIComponent(next)}`}>免費註冊</Link>
+          </p>
+        )}
         <p className="center small">
           <Link to="/">回到首頁</Link>
         </p>

@@ -15,12 +15,16 @@ import type {
   AdoptionApplicationReviewItem,
   AssignmentTask,
   CareLog,
+  AccountStatus,
   Dashboard,
+  EmploymentType,
+  ManagedUser,
   MapTree,
   MapWish,
   MaintResult,
   MaintResultReviewItem,
   Page,
+  Role,
   SpeciesTrait,
   Suspension,
   Ticket,
@@ -101,6 +105,8 @@ class HttpError extends Error {
   constructor(
     public status: number,
     public detail: string,
+    /** 欄位錯誤（{"email": ["..."]}），與 DRF 的 400 回應格式相同；省略時回 {detail} */
+    public data?: Record<string, string[]>,
   ) {
     super(detail);
   }
@@ -478,6 +484,184 @@ route("POST", "/auth/logout/", () => {
   currentUserId = null;
   writeSession(null);
   return { user: null };
+});
+
+// ---- 帳號（註冊、個人資料、使用者管理） ------------------------
+
+/** 簡化版的密碼規則（後端另有常見密碼與相似度檢查）。 */
+function checkMockPassword(field: string, password: string) {
+  if (password.length < 8) throw fieldError(field, "密碼長度太短。密碼必須包含至少 8 個字元。");
+  if (/^\d+$/.test(password)) throw fieldError(field, "這個密碼只包含數字。");
+}
+
+function fieldError(field: string, message: string) {
+  return new HttpError(400, message, { [field]: [message] });
+}
+
+function uniqueEmail(email: string, excludeId?: number) {
+  const value = email.trim().toLowerCase();
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(value)) throw fieldError("email", "請輸入有效的電子郵件地址。");
+  if (db.users.some((u) => u.email.toLowerCase() === value && u.user_id !== excludeId)) {
+    throw fieldError("email", "這個電子郵件已經註冊過。");
+  }
+  return value;
+}
+
+function toManagedUser(row: seed.UserRow): ManagedUser {
+  const worker = row.role === "worker" ? db.workers.find((w) => w.user_id === row.user_id) : undefined;
+  return {
+    user_id: row.user_id,
+    name: row.name,
+    email: row.email,
+    role: row.role,
+    account_status: row.account_status,
+    last_login: row.last_login,
+    employment_type: worker?.employment_type ?? null,
+  };
+}
+
+route("POST", "/auth/register/", ({ body }) => {
+  if (currentUserId !== null) throw bad("您已經登入，請先登出再註冊新帳號。");
+  const name = str(body, "name").trim();
+  if (!name) throw fieldError("name", "請輸入姓名。");
+  const email = uniqueEmail(str(body, "email"));
+  const password = str(body, "password");
+  checkMockPassword("password", password);
+  const row: seed.UserRow = {
+    user_id: Math.max(...db.users.map((u) => u.user_id)) + 1,
+    name,
+    email,
+    password,
+    last_login: now(),
+    role: "general",
+    account_status: "active",
+  };
+  db.users.push(row);
+  currentUserId = row.user_id;
+  writeSession(row.user_id);
+  return { user: toUser(row) };
+});
+
+route("GET", "/accounts/me/", () => ({ user: toUser(me()) }));
+
+route("PATCH", "/accounts/me/", ({ body }) => {
+  const row = me();
+  const extra = Object.keys(body).filter((k) => k !== "name" && k !== "email");
+  if (extra.length) throw fieldError(extra[0], "不允許的欄位。");
+  if ("name" in body) {
+    const name = str(body, "name").trim();
+    if (!name) throw fieldError("name", "請輸入姓名。");
+    row.name = name;
+  }
+  if ("email" in body) row.email = uniqueEmail(str(body, "email"), row.user_id);
+  return { user: toUser(row) };
+});
+
+route("POST", "/accounts/me/password/", ({ body }) => {
+  const row = me();
+  if (str(body, "current_password") !== row.password) throw fieldError("current_password", "目前的密碼不正確。");
+  const password = str(body, "new_password");
+  if (password === row.password) throw fieldError("new_password", "新密碼不可與目前的密碼相同。");
+  checkMockPassword("new_password", password);
+  row.password = password;
+  return { detail: "密碼已更新。" };
+});
+
+route("GET", "/accounts/users/", ({ query }) => {
+  requireAdmin();
+  const search = (query.get("search") ?? "").trim().toLowerCase();
+  const role = query.get("role") ?? "";
+  const status = query.get("account_status") ?? "";
+  const rows = db.users
+    .filter((u) => !role || u.role === role)
+    .filter((u) => !status || u.account_status === status)
+    .filter((u) => !search || `${u.user_id} ${u.name} ${u.email}`.toLowerCase().includes(search))
+    .sort((a, b) => a.user_id - b.user_id)
+    .map(toManagedUser);
+  return paginate(rows, Number(query.get("page") ?? 1), Number(query.get("page_size") ?? 20));
+});
+
+route("POST", "/accounts/users/", ({ body }) => {
+  requireAdmin();
+  const name = str(body, "name").trim();
+  if (!name) throw fieldError("name", "請輸入姓名。");
+  const email = uniqueEmail(str(body, "email"));
+  const role = str(body, "role") as Role;
+  if (!["general", "worker", "admin"].includes(role)) throw fieldError("role", "請選擇角色。");
+  const employment = (body.employment_type ?? null) as EmploymentType | null;
+  if (role === "worker" && !employment) throw fieldError("employment_type", "維護人員須選擇聘用類型。");
+  const password = str(body, "password");
+  if (!password) throw fieldError("password", "請設定初始密碼。");
+  checkMockPassword("password", password);
+  const row: seed.UserRow = {
+    user_id: Math.max(...db.users.map((u) => u.user_id)) + 1,
+    name,
+    email,
+    password,
+    last_login: null,
+    role,
+    account_status: (str(body, "account_status") || "active") as AccountStatus,
+  };
+  db.users.push(row);
+  if (role === "worker") {
+    db.workers.push({
+      user_id: row.user_id,
+      employment_type: employment!,
+      area_source: "self",
+      area_set_by: null,
+      area_set_at: null,
+    });
+  }
+  return toManagedUser(row);
+});
+
+route("GET", "/accounts/users/:id/", ({ params }) => {
+  requireAdmin();
+  const row = db.users.find((u) => u.user_id === num(params[0]));
+  if (!row) throw notFound("找不到這位使用者。");
+  return toManagedUser(row);
+});
+
+route("PATCH", "/accounts/users/:id/", ({ params, body }) => {
+  const admin = requireAdmin();
+  const row = db.users.find((u) => u.user_id === num(params[0]));
+  if (!row) throw notFound("找不到這位使用者。");
+  if ("password" in body) throw fieldError("password", "請使用重設密碼功能。");
+  const role = ("role" in body ? str(body, "role") : row.role) as Role;
+  const status = ("account_status" in body ? str(body, "account_status") : row.account_status) as AccountStatus;
+  if (row.user_id === admin.user_id && (role !== "admin" || status !== "active")) {
+    throw bad("不能變更自己的角色或停用自己的帳號。");
+  }
+  const worker = db.workers.find((w) => w.user_id === row.user_id);
+  if (worker && role !== "worker") throw bad("此使用者已有維護人員資料（服務範圍、分派紀錄），無法改為其他角色。");
+  const employment = (body.employment_type ?? null) as EmploymentType | null;
+  if (role === "worker" && !worker && !employment) throw fieldError("employment_type", "維護人員須選擇聘用類型。");
+  if ("name" in body) {
+    const name = str(body, "name").trim();
+    if (!name) throw fieldError("name", "請輸入姓名。");
+    row.name = name;
+  }
+  if ("email" in body) row.email = uniqueEmail(str(body, "email"), row.user_id);
+  row.role = role;
+  row.account_status = status;
+  if (role === "worker") {
+    if (!worker) {
+      db.workers.push({ user_id: row.user_id, employment_type: employment!, area_source: "self", area_set_by: null, area_set_at: null });
+    } else if (employment) {
+      worker.employment_type = employment;
+    }
+  }
+  return toManagedUser(row);
+});
+
+route("POST", "/accounts/users/:id/password/", ({ params, body }) => {
+  requireAdmin();
+  const row = db.users.find((u) => u.user_id === num(params[0]));
+  if (!row) throw notFound("找不到這位使用者。");
+  const password = str(body, "new_password");
+  checkMockPassword("new_password", password);
+  row.password = password;
+  return { detail: `已重設 ${row.name} 的密碼。` };
 });
 
 // ---- 儀表板 -----------------------------------------------------
@@ -1488,7 +1672,7 @@ export async function mockFetch(path: string, init: RequestInit): Promise<MockRe
     try {
       return { status: 200, data: r.handler({ params: match.slice(1), query, body }) };
     } catch (err) {
-      if (err instanceof HttpError) return { status: err.status, data: { detail: err.detail } };
+      if (err instanceof HttpError) return { status: err.status, data: err.data ?? { detail: err.detail } };
       throw err;
     }
   }
