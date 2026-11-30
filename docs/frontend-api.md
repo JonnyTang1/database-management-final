@@ -122,6 +122,7 @@
 `spc_common`、`status`、`health`、`adoption_open`、`adoptable`、`is_active`、`page`、`page_size`。
 
 - `is_active` 預設 `true`；傳 `false` 只看已軟刪除的，傳 `all` 看全部（僅管理員需要）
+- `bbox=south,west,north,east`：只回傳此經緯度範圍內的路樹（與 `/api/trees/map/` 相同）
 - `adoptable=true`：`adoption_open = TRUE` **且** `status = 'Alive'` **且** 沒有進行中的認養
 
 每筆 `Tree` 除了資料表欄位外，另需計算：
@@ -132,6 +133,17 @@
 | `is_adopted` | 存在 `ADOPTION.released_at IS NULL` 且其申請指向本樹 |
 | `adopter_name` | 上述認養對應的 `USERS.name`，否則 `null` |
 | `open_ticket_count` | `ISSUE_TICKET` 中 `status <> 'rejected'` 且 `resolved_at IS NULL` 的筆數 |
+
+### `GET /api/trees/map/`（地圖檢索）
+
+地圖依可視範圍載入路樹用，**不分頁**。查詢參數與 `GET /api/trees/` 相同（`page`、`page_size` 除外），另加：
+
+- `bbox=south,west,north,east`（緯度, 經度, 緯度, 經度）：只回傳範圍內的路樹；格式錯誤或超出範圍回 400
+- `limit`：最多回傳幾棵，預設 1000、上限 3000
+
+回應 `{count, truncated, results: MapTree[]}`：`truncated = true` 表示範圍內的路樹超過 `limit`（前端提示使用者放大地圖）。
+`MapTree` 為 `Tree` 的精簡版：`tree_id`、`latitude`、`longitude`（數字）、`spc_common`、`address`、`zipcode`、
+`status`、`health`、`adoption_open`、`is_active`、`is_adopted`、`open_ticket_count`。
 
 ### `GET /api/trees/<tree_id>/`
 
@@ -294,6 +306,7 @@
 |---|---|---|
 | GET | `/api/wishes/?mine=&status=&assigned_to_me=` | 非管理員必須帶 `mine=true` 或 `assigned_to_me=true` |
 | POST | `/api/wishes/` | `{wished_species, address, lat, lng}`；一律具名，`requester_id` 為登入者 |
+| GET | `/api/wishes/map/?bbox=` | 登入者；地圖範圍內進行中（`submitted` / `approved`）的許願 `MapWish[]`：`{wish_id, wished_species, lat, lng, status, mine}`，**不含提出人資料**，供提出許願時避開重複地點 |
 | POST | `/api/wishes/<id>/review/` | `{status: "approved"\|"rejected"}`（管理員） |
 | POST | `/api/wishes/<id>/assign/` | `{worker_id}`（管理員，僅 `approved` 可指定） |
 | POST | `/api/wishes/<id>/plant/` | `{tree_id, zipcode, address, latitude, longitude}`（維護人員） |

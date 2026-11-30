@@ -127,3 +127,29 @@ class WishApiTests(TestCase):
             "tree_id": 500, "zipcode": "11201", "latitude": 40.69, "longitude": -73.99}, format="json")
         self.assertEqual(res.status_code, 400)
         self.assertEqual(WishRequest.objects.get(pk=wish_id).status, "approved")
+
+
+class WishMapApiTests(TestCase):
+    def setUp(self):
+        SpeciesTrait.objects.create(spc_common="ginkgo")
+        self.alice = User.objects.create_user("alice@example.com", "pw", name="Alice")
+        self.bob = User.objects.create_user("bob@example.com", "pw", name="Bob")
+        self.client = APIClient()
+        WishRequest.objects.create(requester=self.alice, wished_species_id="ginkgo", address="1 Main St",
+                                   lat="40.700000", lng="-73.900000")
+        WishRequest.objects.create(requester=self.alice, wished_species_id="ginkgo", address="2 Main St",
+                                   lat="40.700100", lng="-73.900100", status="rejected")
+
+    def test_requires_login(self):
+        self.assertEqual(self.client.get("/api/wishes/map/").status_code, 403)
+
+    def test_lists_active_wishes_without_personal_data(self):
+        self.client.force_authenticate(self.bob)
+        rows = self.client.get("/api/wishes/map/", {"bbox": "40.6,-74,40.8,-73.8"}).json()
+        self.assertEqual(len(rows), 1)
+        self.assertFalse(rows[0]["mine"])
+        self.assertNotIn("address", rows[0])
+        self.assertNotIn("requester_name", rows[0])
+        self.assertEqual(self.client.get("/api/wishes/map/", {"bbox": "0,0,1,1"}).json(), [])
+        self.client.force_authenticate(self.alice)
+        self.assertTrue(self.client.get("/api/wishes/map/").json()[0]["mine"])

@@ -256,6 +256,30 @@ export interface Tree {
   open_ticket_count: number;
 }
 
+/** 地圖標記用的精簡路樹（GET /api/trees/map/）。 */
+export type MapTree = Pick<
+  Tree,
+  | "tree_id"
+  | "latitude"
+  | "longitude"
+  | "spc_common"
+  | "address"
+  | "zipcode"
+  | "status"
+  | "health"
+  | "adoption_open"
+  | "is_active"
+  | "is_adopted"
+  | "open_ticket_count"
+>;
+
+export interface MapTreeResponse {
+  count: number;
+  /** 範圍內的路樹超過 limit，只回傳前 limit 棵 */
+  truncated: boolean;
+  results: MapTree[];
+}
+
 export interface TreeDetail extends Tree {
   species: SpeciesTrait | null;
   tickets: Ticket[];
@@ -535,6 +559,17 @@ export interface Wish {
   created_at: string;
   /** 由 lat/lng 判定的郵遞區號，供管理員依維護範圍指定人員 */
   zipcode: string | null;
+}
+
+/** 地圖上進行中的許願（GET /api/wishes/map/），不含提出人資料。 */
+export interface MapWish {
+  wish_id: number;
+  wished_species: string;
+  lat: number;
+  lng: number;
+  status: WishStatus;
+  /** 是否為目前使用者提出 */
+  mine: boolean;
 }
 
 export interface WishInput {

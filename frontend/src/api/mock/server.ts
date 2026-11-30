@@ -16,6 +16,8 @@ import type {
   AssignmentTask,
   CareLog,
   Dashboard,
+  MapTree,
+  MapWish,
   MaintResult,
   MaintResultReviewItem,
   Page,
@@ -569,7 +571,8 @@ route("GET", "/trees/species/", () => db.species.map(toSpecies));
 
 // ---- 路樹 -------------------------------------------------------
 
-route("GET", "/trees/", ({ query }) => {
+/** 路樹列表與地圖共用的篩選條件（對應後端 trees.views.filter_trees）。 */
+function filterTrees(query: URLSearchParams) {
   const search = (query.get("search") ?? "").trim().toLowerCase();
   const zipcode = query.get("zipcode") ?? "";
   const borough = query.get("borough") ?? "";
@@ -578,8 +581,10 @@ route("GET", "/trees/", ({ query }) => {
   const health = query.get("health") ?? "";
   const adoptable = flag(query, "adoptable");
   const isActive = query.get("is_active");
+  const bbox = (query.get("bbox") ?? "").split(",").map(Number);
+  const hasBbox = bbox.length === 4 && bbox.every(Number.isFinite);
 
-  let rows = db.trees.filter((t) => {
+  return db.trees.filter((t) => {
     if (isActive === "false") {
       if (t.is_active) return false;
     } else if (isActive === "all") {
@@ -600,13 +605,42 @@ route("GET", "/trees/", ({ query }) => {
       const hay = `${t.tree_id} ${t.address} ${t.spc_common ?? ""} ${t.zipcode}`.toLowerCase();
       if (!hay.includes(search)) return false;
     }
+    if (hasBbox) {
+      const [south, west, north, east] = bbox;
+      if (t.latitude < south || t.latitude > north || t.longitude < west || t.longitude > east) return false;
+    }
     return true;
   });
+}
 
-  rows = rows.sort((a, b) => a.tree_id - b.tree_id);
+route("GET", "/trees/", ({ query }) => {
+  const rows = filterTrees(query).sort((a, b) => a.tree_id - b.tree_id);
   const pageNum = Number(query.get("page") ?? 1);
   const pageSize = Number(query.get("page_size") ?? 20);
   return paginate(rows.map(toTree), pageNum, pageSize);
+});
+
+route("GET", "/trees/map/", ({ query }) => {
+  const limit = Math.min(Math.max(Number(query.get("limit") ?? 1000) || 1000, 1), 3000);
+  const rows = filterTrees(query).sort((a, b) => a.tree_id - b.tree_id);
+  const results: MapTree[] = rows.slice(0, limit).map((r) => {
+    const t = toTree(r);
+    return {
+      tree_id: t.tree_id,
+      latitude: t.latitude,
+      longitude: t.longitude,
+      spc_common: t.spc_common,
+      address: t.address,
+      zipcode: t.zipcode,
+      status: t.status,
+      health: t.health,
+      adoption_open: t.adoption_open,
+      is_active: t.is_active,
+      is_adopted: t.is_adopted,
+      open_ticket_count: t.open_ticket_count,
+    };
+  });
+  return { count: results.length, truncated: rows.length > limit, results };
 });
 
 route("GET", "/trees/:id/", ({ params }) => {
@@ -1244,6 +1278,25 @@ route("POST", "/adoptions/suspensions/", ({ body }) => {
 });
 
 // ---- 種樹許願 ---------------------------------------------------
+
+route("GET", "/wishes/map/", ({ query }) => {
+  const user = me();
+  const bbox = (query.get("bbox") ?? "").split(",").map(Number);
+  const hasBbox = bbox.length === 4 && bbox.every(Number.isFinite);
+  return db.wishes
+    .filter((w) => w.status === "submitted" || w.status === "approved")
+    .filter((w) => !hasBbox || (w.lat >= bbox[0] && w.lat <= bbox[2] && w.lng >= bbox[1] && w.lng <= bbox[3]))
+    .map(
+      (w): MapWish => ({
+        wish_id: w.wish_id,
+        wished_species: w.wished_species,
+        lat: w.lat,
+        lng: w.lng,
+        status: w.status,
+        mine: w.requester_id === user.user_id,
+      }),
+    );
+});
 
 route("GET", "/wishes/", ({ query }) => {
   const user = me();

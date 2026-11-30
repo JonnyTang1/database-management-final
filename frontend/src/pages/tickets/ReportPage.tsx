@@ -1,9 +1,13 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 
 import { createTicket, getTree } from "../../api/endpoints";
 import { ISSUE_TYPES, type Tree } from "../../api/types";
 import TreePicker from "../../components/TreePicker";
+import MapSearch from "../../components/map/MapSearch";
+import TreeMap, { type FocusTarget } from "../../components/map/TreeMap";
+import { MAP_COLORS } from "../../components/map/colors";
+import { mapStatusText, useTreesInView } from "../../components/map/useTreesInView";
 import { ErrorNote, Field, InfoNote, Panel, PageHeader, PhotoInput } from "../../components/ui";
 import { useAuth } from "../../auth";
 import { useAction } from "../../lib/hooks";
@@ -14,7 +18,13 @@ import { useAction } from "../../lib/hooks";
  * 可從路樹詳情頁帶 `?tree=<tree_id>` 進來自動選好路樹。
  * 匿名回報的 reporter_id 存為 NULL，送出後無法查詢後續進度，
  * 因此在勾選時明確提醒。未登入也可以回報，此時一律為匿名。
+ * 路樹可在地圖上點選，或以編號、地址、地點搜尋。
  */
+
+const MAP_LEGEND = [
+  { label: "路樹", color: MAP_COLORS.green },
+  { label: "已有處理中的案件", color: MAP_COLORS.orange },
+];
 export default function ReportPage() {
   const [params] = useSearchParams();
   const presetTreeId = Number(params.get("tree"));
@@ -29,13 +39,29 @@ export default function ReportPage() {
   const anonymous = !user || anonymousChoice;
   const [created, setCreated] = useState<number | null>(null);
   const action = useAction();
+  const mapFilters = useMemo(() => ({}), []);
+  const map = useTreesInView(mapFilters);
+  const [focus, setFocus] = useState<FocusTarget | null>(null);
 
   useEffect(() => {
     if (!presetTreeId) return;
     getTree(presetTreeId)
-      .then((detail) => setTree(detail))
+      .then((detail) => {
+        setTree(detail);
+        setFocus({ lat: Number(detail.latitude), lng: Number(detail.longitude), key: Date.now() });
+      })
       .catch(() => setTree(null));
   }, [presetTreeId]);
+
+  /** 從地圖或搜尋結果選樹：表單需要完整資料，另外向後端取一次。 */
+  function pickTree(treeId: number, fly = false) {
+    getTree(treeId)
+      .then((detail) => {
+        setTree(detail);
+        if (fly) setFocus({ lat: Number(detail.latitude), lng: Number(detail.longitude), key: Date.now() });
+      })
+      .catch((err: unknown) => action.setError(err instanceof Error ? err.message : "無法載入路樹"));
+  }
 
   const finalIssueType = issueType === "其他" ? customIssue.trim() : issueType;
 
@@ -110,11 +136,45 @@ export default function ReportPage() {
         description="選擇發生問題的路樹，填寫問題類型與概述並上傳照片。同一棵樹可以有多筆回報，各自有獨立的案件編號。"
       />
 
+      <div className="map-layout">
+        <TreeMap
+          trees={map.trees}
+          selectedId={tree?.tree_id}
+          onSelectTree={(t) => pickTree(t.tree_id)}
+          styleFor={(t) => ({ color: t.open_ticket_count ? MAP_COLORS.orange : MAP_COLORS.green })}
+          onViewChange={map.onViewChange}
+          focus={focus}
+          legend={MAP_LEGEND}
+          overlay={mapStatusText(map)}
+        />
+        <div className="map-side">
+          <MapSearch
+            onPickTree={(t) => pickTree(t.tree_id, true)}
+            onPickPlace={(p) => setFocus({ lat: p.lat, lng: p.lng, zoom: 18, key: Date.now() })}
+          />
+          <p className="muted small">
+            在地圖上點選發生問題的路樹，或以路樹編號、地址、地點搜尋；橘色標記代表已有尚未結案的案件。
+          </p>
+          {tree && tree.open_ticket_count > 0 && (
+            <InfoNote>
+              路樹 #{tree.tree_id} 已有 {tree.open_ticket_count} 筆處理中的案件，若是同一個問題可以不必重複回報。
+            </InfoNote>
+          )}
+        </div>
+      </div>
+
       <div className="split">
         <Panel>
           <form className="form" onSubmit={onSubmit}>
-            <Field label="發生問題的路樹" required hint="輸入路樹編號或地址搜尋；不確定編號可先到「路樹查詢」找。">
-              <TreePicker value={tree} onChange={setTree} filter={{ is_active: true }} />
+            <Field label="發生問題的路樹" required hint="在上方地圖點選，或輸入路樹編號、地址搜尋。">
+              <TreePicker
+                value={tree}
+                onChange={(t) => {
+                  setTree(t);
+                  if (t) setFocus({ lat: Number(t.latitude), lng: Number(t.longitude), key: Date.now() });
+                }}
+                filter={{ is_active: true }}
+              />
             </Field>
 
             <Field label="問題類型" required>

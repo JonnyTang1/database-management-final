@@ -13,7 +13,8 @@
   10. 對話框
   11. 照片
   12. 登入頁
-  13. 響應式
+  13. 地圖檢索
+  14. 響應式
 
    配色以行道樹的綠色為主色，中性色帶一點暖調，避免純灰的冰冷感；
    語意色（通過 / 待處理 / 逾期）在亮暗兩種模式下都通過 WCAG AA 對比。
@@ -1523,7 +1524,218 @@ a.metric:hover {
   font-size: 0.82rem;
 }
 
-/* ---------------------------------------------------------------- 13. 響應式 */
+/* ---------------------------------------------------------------- 13. 地圖檢索 */
+
+.map-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 340px;
+  gap: 16px;
+  align-items: start;
+  margin-bottom: 24px;
+}
+
+.map-frame {
+  position: relative;
+  height: min(70vh, 620px);
+  min-height: 360px;
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  overflow: hidden;
+  background: var(--bg-sunken);
+  /* Leaflet 圖層的 z-index 高達 1000，限制在地圖內，才不會蓋過對話框與選單 */
+  isolation: isolate;
+}
+
+.map-frame.compact {
+  height: 240px;
+  min-height: 0;
+}
+
+.map-frame .map {
+  height: 100%;
+  width: 100%;
+  font: inherit;
+}
+
+.map-frame.crosshair .leaflet-container {
+  cursor: crosshair;
+}
+
+.map-overlay {
+  position: absolute;
+  z-index: 1000;
+  top: 10px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 4px 12px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--text);
+  font-size: 0.85rem;
+  box-shadow: var(--shadow-md);
+  pointer-events: none;
+  white-space: nowrap;
+}
+
+.map-legend {
+  position: absolute;
+  z-index: 1000;
+  bottom: 24px;
+  left: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  margin: 0;
+  padding: 6px 10px;
+  list-style: none;
+  border: 1px solid var(--border);
+  border-radius: var(--r-sm);
+  background: var(--surface);
+  color: var(--text);
+  font-size: 0.8rem;
+}
+
+.map-legend li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.map-legend .dot {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border: 2px solid;
+  border-radius: 50%;
+}
+
+/* 定位按鈕放在縮放按鈕下方 */
+.map-locate {
+  top: 74px;
+}
+
+.map-locate a {
+  color: #333;
+  font-size: 1.1rem;
+  line-height: 30px;
+}
+
+.map-pick-icon {
+  border: none;
+  background: none;
+}
+
+.map-pick-pin {
+  display: block;
+  width: 28px;
+  height: 28px;
+  border: 3px solid #fff;
+  border-radius: 50% 50% 50% 0;
+  background: var(--error);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
+  transform: rotate(-45deg);
+}
+
+.map-side {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+
+.map-side .panel + .panel {
+  margin-top: 0;
+}
+
+.map-search-form {
+  display: flex;
+  gap: 6px;
+}
+
+.map-search-form input {
+  flex: 1;
+  min-width: 0;
+}
+
+.map-search-results {
+  margin-top: 6px;
+  padding: 8px;
+  max-height: 320px;
+  overflow-y: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--r-sm);
+  background: var(--surface);
+}
+
+.map-search-results ul {
+  margin: 0 0 8px;
+  padding: 0;
+  list-style: none;
+}
+
+.map-search-results li button {
+  display: block;
+  width: 100%;
+  padding: 6px 8px;
+  border: none;
+  border-radius: var(--r-sm);
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-size: 0.9rem;
+  text-align: left;
+  cursor: pointer;
+}
+
+.map-search-results li button:hover {
+  background: var(--accent-soft);
+}
+
+.map-search-group {
+  padding: 2px 8px;
+  color: var(--muted);
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.map-tree-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.map-tree-card-head h2 {
+  margin: 0;
+}
+
+button.link {
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+button.link:hover {
+  text-decoration: underline;
+}
+
+@media (max-width: 900px) {
+  .map-layout {
+    grid-template-columns: 1fr;
+  }
+
+  .map-frame {
+    height: 60vh;
+  }
+}
+
+/* ---------------------------------------------------------------- 14. 響應式 */
 
 @media (max-width: 900px) {
   .split {

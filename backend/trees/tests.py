@@ -448,3 +448,54 @@ class TreeApiTests(TestCase):
         self.tree.refresh_from_db()
         self.assertTrue(self.tree.is_active)
         self.assertEqual(self.tree.health, "Good")
+
+
+class TreeMapApiTests(TestCase):
+    """GET /api/trees/map/：依地圖範圍（bbox）檢索路樹。"""
+
+    @classmethod
+    def setUpTestData(cls):
+        User = get_user_model()
+        cls.admin = User.objects.create_superuser("map-admin@example.com", "pw", name="Admin")
+        z = Zipcode.objects.create(zipcode="11201", borough="Brooklyn")
+        Tree.objects.create(tree_id=1, zipcode=z, address="1 Main St", latitude=40.700000, longitude=-73.990000)
+        Tree.objects.create(tree_id=2, zipcode=z, address="2 Main St", latitude=40.800000, longitude=-73.950000)
+        Tree.objects.create(
+            tree_id=3, zipcode=z, address="3 Main St", latitude=40.710000, longitude=-73.980000, is_active=False
+        )
+
+    def ids(self, client=None, **params):
+        response = (client or self.client).get(reverse("tree-map"), params)
+        self.assertEqual(response.status_code, 200, response.content)
+        return [t["tree_id"] for t in response.json()["results"]]
+
+    def test_bbox_filters_and_hides_inactive(self):
+        self.assertEqual(self.ids(bbox="40.69,-74.0,40.72,-73.97"), [1])
+        self.assertEqual(self.ids(), [1, 2])
+
+    def test_inactive_only_for_admin(self):
+        self.assertEqual(self.client.get(reverse("tree-map"), {"is_active": "all"}).status_code, 403)
+        client = Client()
+        client.force_login(self.admin)
+        self.assertEqual(self.ids(client, is_active="all"), [1, 2, 3])
+
+    def test_limit_and_truncated(self):
+        body = self.client.get(reverse("tree-map"), {"limit": 1}).json()
+        self.assertEqual(body["count"], 1)
+        self.assertTrue(body["truncated"])
+        tree = body["results"][0]
+        self.assertEqual(tree["latitude"], 40.7)
+        self.assertEqual(
+            set(tree),
+            {"tree_id", "latitude", "longitude", "spc_common", "address", "zipcode", "status", "health",
+             "adoption_open", "is_active", "is_adopted", "open_ticket_count"},
+        )
+
+    def test_shares_list_filters(self):
+        self.assertEqual(self.ids(search="2 Main"), [2])
+
+    def test_invalid_bbox(self):
+        self.assertEqual(self.client.get(reverse("tree-map"), {"bbox": "a,b"}).status_code, 400)
+        self.assertEqual(self.client.get(reverse("tree-map"), {"bbox": "50,0,40,1"}).status_code, 400)
+        # 列表也接受 bbox
+        self.assertEqual(self.client.get(reverse("tree-list"), {"bbox": "40.69,-74.0,40.72,-73.97"}).json()["count"], 1)

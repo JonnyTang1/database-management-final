@@ -1,5 +1,7 @@
 """路樹與主檔 API（掛在 /api/trees/）。端點與 docs/frontend-api.md §3、§4 一致。"""
 
+from decimal import Decimal, InvalidOperation
+
 from django.db import IntegrityError, transaction
 from django.db.models import CharField, Q
 from django.db.models.functions import Cast
@@ -9,11 +11,11 @@ from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from core.api import IsAdminForWrites, StandardPagination, get_or_404, is_admin
+from core.api import IsAdminForWrites, StandardPagination, get_or_404, int_param, is_admin
 
 from . import selectors, services
 from .models import SpeciesTrait, Tree
-from .serializers import SpeciesTraitSerializer, TreeSerializer, ZipcodeSerializer
+from .serializers import SpeciesTraitSerializer, TreeMapSerializer, TreeSerializer, ZipcodeSerializer
 
 
 # ---------------------------------------------------------------- 主檔（下拉選單用，唯讀）
@@ -69,45 +71,73 @@ def _tree_data(tree_id):
     return TreeSerializer(selectors.trees_with_stats().get(pk=tree_id)).data
 
 
+def _bbox_param(request):
+    """bbox=south,west,north,east（緯度,經度,緯度,經度）；未提供時回傳 None。"""
+    value = request.query_params.get("bbox", "").strip()
+    if not value:
+        return None
+    try:
+        south, west, north, east = (Decimal(part) for part in value.split(","))
+    except (InvalidOperation, ValueError):
+        raise ValidationError({"bbox": ["格式應為 south,west,north,east。"]}) from None
+    if not (-90 <= south <= north <= 90 and -180 <= west <= 180 and -180 <= east <= 180):
+        raise ValidationError({"bbox": ["座標超出範圍。"]})
+    return south, west, north, east
+
+
+def filter_trees(request, queryset):
+    """路樹列表與地圖共用的篩選條件（見 docs/frontend-api.md §4）。"""
+    params = request.query_params
+
+    # is_active 預設 true；false 只看已停用的、all 看全部（僅管理員）
+    active = params.get("is_active", "true").lower()
+    if active not in ("true", "false", "all"):
+        raise ValidationError({"is_active": "請使用 true、false 或 all。"})
+    if active != "true" and not is_admin(request.user):
+        raise PermissionDenied("只有管理員可以查詢已停用的路樹。")
+    if active != "all":
+        queryset = queryset.filter(is_active=(active == "true"))
+
+    for param, field in (
+        ("zipcode", "zipcode_id"), ("borough", "zipcode__borough__iexact"), ("spc_common", "species_id"),
+        ("status", "status"), ("health", "health"),
+    ):
+        value = params.get(param, "")
+        if value:
+            queryset = queryset.filter(**{field: value})
+    adoption_open = _bool_param(request, "adoption_open")
+    if adoption_open is not None:
+        queryset = queryset.filter(adoption_open=adoption_open)
+    if _bool_param(request, "adoptable"):
+        queryset = queryset.filter(selectors.adoptable_filter())
+
+    search = params.get("search", "").strip()
+    if search:
+        queryset = queryset.annotate(tree_id_text=Cast("tree_id", CharField())).filter(
+            Q(tree_id_text__icontains=search)
+            | Q(address__icontains=search)
+            | Q(species__spc_common__icontains=search)
+            | Q(zipcode__zipcode__icontains=search)
+        )
+
+    bbox = _bbox_param(request)
+    if bbox:
+        south, west, north, east = bbox
+        queryset = queryset.filter(latitude__range=(south, north))
+        if west <= east:
+            queryset = queryset.filter(longitude__range=(west, east))
+        else:  # 跨越換日線
+            queryset = queryset.filter(Q(longitude__gte=west) | Q(longitude__lte=east))
+    return queryset
+
+
 class TreeListCreateView(APIView):
     """GET 查詢路樹（分頁，公開）；POST 新增路樹（管理員）。"""
 
     permission_classes = [IsAdminForWrites]
 
     def get(self, request):
-        params = request.query_params
-        queryset = selectors.trees_with_stats()
-
-        # is_active 預設 true；false 只看已停用的、all 看全部（僅管理員）
-        active = params.get("is_active", "true").lower()
-        if active not in ("true", "false", "all"):
-            raise ValidationError({"is_active": "請使用 true、false 或 all。"})
-        if active != "true" and not is_admin(request.user):
-            raise PermissionDenied("只有管理員可以查詢已停用的路樹。")
-        if active != "all":
-            queryset = queryset.filter(is_active=(active == "true"))
-
-        for param, field in (
-            ("zipcode", "zipcode_id"), ("borough", "zipcode__borough__iexact"), ("spc_common", "species_id"),
-            ("status", "status"), ("health", "health"),
-        ):
-            value = params.get(param, "")
-            if value:
-                queryset = queryset.filter(**{field: value})
-        adoption_open = _bool_param(request, "adoption_open")
-        if adoption_open is not None:
-            queryset = queryset.filter(adoption_open=adoption_open)
-        if _bool_param(request, "adoptable"):
-            queryset = queryset.filter(selectors.adoptable_filter())
-
-        search = params.get("search", "").strip()
-        if search:
-            queryset = queryset.annotate(tree_id_text=Cast("tree_id", CharField())).filter(
-                Q(tree_id_text__icontains=search)
-                | Q(address__icontains=search)
-                | Q(species__spc_common__icontains=search)
-                | Q(zipcode__zipcode__icontains=search)
-            )
+        queryset = filter_trees(request, selectors.trees_with_stats())
 
         paginator = StandardPagination()
         page = paginator.paginate_queryset(queryset.order_by("tree_id"), request, view=self)
@@ -124,6 +154,28 @@ class TreeListCreateView(APIView):
                 raise ValidationError({"tree_id": ["路樹編號已存在。"]}) from None
             raise
         return Response(_tree_data(tree.pk), status=status.HTTP_201_CREATED)
+
+
+MAP_DEFAULT_LIMIT = 1000
+MAP_MAX_LIMIT = 3000
+
+
+class TreeMapView(APIView):
+    """GET 地圖檢索（公開）：與列表相同的篩選條件，另支援 bbox= 與 limit=，不分頁。
+
+    回傳 {count, truncated, results: MapTree[]}；truncated 表示範圍內的路樹超過 limit。
+    """
+
+    permission_classes = [AllowAny]
+
+    def get(self, request):
+        limit = int_param(request, "limit") or MAP_DEFAULT_LIMIT
+        limit = max(1, min(limit, MAP_MAX_LIMIT))
+        queryset = filter_trees(request, selectors.trees_with_stats()).order_by("tree_id")
+        rows = list(queryset[: limit + 1])
+        truncated = len(rows) > limit
+        rows = rows[:limit]
+        return Response({"count": len(rows), "truncated": truncated, "results": TreeMapSerializer(rows, many=True).data})
 
 
 class TreeDetailView(APIView):

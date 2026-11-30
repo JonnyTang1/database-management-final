@@ -101,7 +101,7 @@ cd backend && pip install -r requirements.txt && DJANGO_USE_SQLITE=1 DJANGO_DEBU
 | `/api/dashboard/` | `core/dashboard.py` | 首頁統計（依角色） |
 | `/api/uploads/` | `core/uploads.py` | 上傳照片，回傳 `photo_url` |
 | `/api/accounts/…` | `accounts/` | 維護人員清單、服務範圍（自行設定 / 管理員指定並鎖定 / 解除鎖定） |
-| `/api/trees/…` | `trees/` | 郵遞區號、樹種、路樹查詢與管理（軟刪除 / 還原） |
+| `/api/trees/…` | `trees/` | 郵遞區號、樹種、路樹查詢與管理（軟刪除 / 還原）、地圖檢索（`map/?bbox=`） |
 | `/api/tickets/…` | `tickets/` | 問題回報（具名 / 匿名）、定期維護、審核、分派、維護結果與檢查、結案 |
 
 ### 認養（`/api/adoptions/`）
@@ -131,6 +131,7 @@ cd backend && pip install -r requirements.txt && DJANGO_USE_SQLITE=1 DJANGO_DEBU
 |---|---|---|
 | `GET ?mine=true / ?assigned_to_me=true / &status=` | 本人 / 維護人員 / 管理員 | 許願（分頁）；`zipcode` 由最近的使用中路樹推定 |
 | `POST` `{wished_species, address, lat, lng}` | 登入者 | 具名提出許願；座標四捨五入到 6 位小數 |
+| `GET map/?bbox=` | 登入者 | 地圖範圍內進行中的許願（不含提出人資料） |
 | `GET <id>/` | 提出人 / 負責人員 / 管理員 | 單筆許願 |
 | `POST <id>/review/` `{status}` | 管理員 | 核准或駁回 |
 | `POST <id>/assign/` `{worker_id}` | 管理員 | 指定種植人員，許願地點須在其服務範圍（WORKER_AREA）內 |
@@ -161,6 +162,22 @@ cd backend && pip install -r requirements.txt && DJANGO_USE_SQLITE=1 DJANGO_DEBU
 | 管理員 | 種樹許願審核 | `/manage/wishes` | 1.1.4-9 審核及分派種樹許願 |
 | 管理員 | 維護人員範圍 | `/manage/workers` | 1.1.4-6 指定維護人員的維護範圍 |
 | 管理員 | 路樹管理 | `/manage/trees` | 1.1.4-8 管理路樹資料（軟刪除） |
+
+### 地圖檢索
+
+以 [Leaflet](https://leafletjs.com/) + OpenStreetMap 圖磚顯示路樹（共用元件在 `frontend/src/components/map/`）：
+
+| 頁面 | 地圖功能 |
+|---|---|
+| 路樹查詢 `/trees`（認養入口） | 預設為地圖檢視，套用相同篩選；綠 = 開放認養、藍 = 已有認養人；點樹即可申請認養或回報 |
+| 我要回報 `/report` | 點地圖上的樹選定回報對象；橘色 = 已有處理中的案件 |
+| 種樹許願 `/wishes` | 點地圖選種植地點（可拖曳），自動帶入座標並反查地址；附近 6 公尺內有路樹或許願時提醒 |
+| 路樹管理 `/manage/trees` | 顏色代表健康程度；點樹編輯 / 停用 / 恢復；「在地圖上新增路樹」點選位置後自動帶入座標、郵遞區號與地址；編輯對話框內可拖曳調整位置 |
+
+- 路樹依地圖可視範圍載入（`GET /api/trees/map/?bbox=`），縮放等級 15 以上才載入，單次最多 2000 棵。
+- 搜尋框同時搜尋資料庫路樹（編號、地址、樹種）與 OpenStreetMap Nominatim 地點；縮放按鈕下方的 ◎ 可移到目前位置。
+- 瀏覽器需能連線 `tile.openstreetmap.org`（底圖）與 `nominatim.openstreetmap.org`（地點搜尋、地址反查）；
+  無法連線時路樹標記與資料庫搜尋仍可使用。
 
 > SPA 的管理頁面放在 `/manage/`，不是 `/admin/`：nginx 會把 `/admin/` 全部轉給 Django，
 > 該路徑留給 Django 的資料後台。

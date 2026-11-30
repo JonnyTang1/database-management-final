@@ -18,6 +18,8 @@ import type {
   CareLogStatus,
   Dashboard,
   MaintResultInput,
+  MapTreeResponse,
+  MapWish,
   MaintResultReviewItem,
   MaintResultStatus,
   Page,
@@ -81,6 +83,9 @@ export interface TreeQuery {
   page_size?: number;
 }
 
+/** 地圖檢索：bbox=south,west,north,east 範圍內的路樹（不分頁，最多 limit 棵）。 */
+export const listTreesInBounds = (query: Omit<TreeQuery, "page" | "page_size"> & { bbox?: string; limit?: number }) =>
+  api.get<MapTreeResponse>(`/trees/map/${qs({ ...query })}`);
 export const listTrees = (query: TreeQuery = {}) => api.get<Page<Tree>>(`/trees/${qs({ ...query })}`);
 export const getTree = (treeId: number) => api.get<TreeDetail>(`/trees/${treeId}/`);
 export const createTree = (body: TreeInput) => api.post<Tree>("/trees/", body);
@@ -217,6 +222,7 @@ export interface WishQuery {
 }
 
 export const listWishes = (query: WishQuery = {}) => api.get<Page<Wish>>(`/wishes/${qs({ ...query })}`);
+export const listWishesInBounds = (bbox: string) => api.get<MapWish[]>(`/wishes/map/${qs({ bbox })}`);
 export const createWish = (body: WishInput) => api.post<Wish>("/wishes/", body);
 export const reviewWish = (wishId: number, body: { status: "approved" | "rejected" }) =>
   api.post<Wish>(`/wishes/${wishId}/review/`, body);

@@ -67,3 +67,21 @@ class TreeSerializer(serializers.ModelSerializer):
             if self.instance is not None:
                 data.pop("tree_id", None)
         return super().to_internal_value(data)
+
+
+class TreeMapSerializer(serializers.ModelSerializer):
+    """地圖標記用的精簡欄位（對應前端 types.ts 的 MapTree）；座標輸出為數字。"""
+
+    latitude = serializers.FloatField(read_only=True)
+    longitude = serializers.FloatField(read_only=True)
+    spc_common = serializers.CharField(source="species_id", read_only=True, allow_null=True)
+    is_adopted = serializers.BooleanField(read_only=True, default=False)
+    open_ticket_count = serializers.IntegerField(read_only=True, default=0)
+
+    class Meta:
+        model = Tree
+        fields = (
+            "tree_id", "latitude", "longitude", "spc_common", "address", "zipcode", "status", "health",
+            "adoption_open", "is_active", "is_adopted", "open_ticket_count",
+        )
+        read_only_fields = fields

@@ -41,6 +41,37 @@ class WishListCreateView(APIView):
         return _respond(wish.pk, status.HTTP_201_CREATED)
 
 
+class WishMapView(APIView):
+    """GET ?bbox=south,west,north,east：地圖範圍內進行中（審核中 / 核准）的許願。
+
+    供提出許願時避開重複地點；不含提出人等個人資料，只標示是否為自己提出（mine）。
+    """
+
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request):
+        from trees.views import _bbox_param
+
+        queryset = WishRequest.objects.filter(
+            status__in=[WishRequest.Status.SUBMITTED, WishRequest.Status.APPROVED]
+        ).order_by("wish_id")
+        bbox = _bbox_param(request)
+        if bbox:
+            south, west, north, east = bbox
+            queryset = queryset.filter(lat__range=(south, north), lng__range=(west, east))
+        return Response([
+            {
+                "wish_id": w.wish_id,
+                "wished_species": w.wished_species_id,
+                "lat": float(w.lat),
+                "lng": float(w.lng),
+                "status": w.status,
+                "mine": w.requester_id == request.user.pk,
+            }
+            for w in queryset[:1000]
+        ])
+
+
 class WishDetailView(APIView):
     """提出人、負責的維護人員或管理員可查看。"""
 

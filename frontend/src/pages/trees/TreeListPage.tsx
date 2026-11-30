@@ -1,27 +1,51 @@
-import { useState } from "react";
-import { Link } from "react-router-dom";
+import { useMemo, useState } from "react";
+import { Link, useSearchParams } from "react-router-dom";
 
-import { listSpecies, listTrees, listZipcodes } from "../../api/endpoints";
+import { applyAdoption, listSpecies, listTrees, listZipcodes, type TreeQuery } from "../../api/endpoints";
 import {
   TREE_HEALTH_LABEL,
   TREE_HEALTH_TONE,
   TREE_STATUS_LABEL,
   TREE_STATUS_TONE,
+  type MapTree,
   type TreeHealth,
   type TreeStatus,
 } from "../../api/types";
-import { AsyncBlock, EmptyState, Field, Pager, PageHeader, Pill, TableWrap, Toolbar, TreeFlags } from "../../components/ui";
-import { useAsync, useDebounced } from "../../lib/hooks";
+import { useAuth } from "../../auth";
+import MapSearch from "../../components/map/MapSearch";
+import MapTreeCard from "../../components/map/MapTreeCard";
+import TreeMap, { type FocusTarget, type MarkerStyle } from "../../components/map/TreeMap";
+import { MAP_COLORS } from "../../components/map/colors";
+import { mapStatusText, useTreesInView } from "../../components/map/useTreesInView";
+import {
+  AsyncBlock,
+  EmptyState,
+  ErrorNote,
+  Field,
+  Pager,
+  PageHeader,
+  Pill,
+  Segmented,
+  SuccessNote,
+  TableWrap,
+  Toolbar,
+  TreeFlags,
+} from "../../components/ui";
+import { useAction, useAsync, useDebounced } from "../../lib/hooks";
 
 const PAGE_SIZE = 15;
 
+type View = "map" | "list";
+
 export default function TreeListPage() {
+  const [params, setParams] = useSearchParams();
+  const view: View = params.get("view") === "list" ? "list" : "map";
   const [search, setSearch] = useState("");
   const [zipcode, setZipcode] = useState("");
   const [spcCommon, setSpcCommon] = useState("");
   const [status, setStatus] = useState("");
   const [health, setHealth] = useState("");
-  const [adoptable, setAdoptable] = useState(false);
+  const [adoptable, setAdoptable] = useState(["1", "true"].includes(params.get("adoptable") ?? ""));
   const [page, setPage] = useState(1);
   const debouncedSearch = useDebounced(search);
 
@@ -54,10 +78,23 @@ export default function TreeListPage() {
     <>
       <PageHeader
         title="路樹查詢"
-        description="查詢每棵路樹的基本資料、健康狀態與認養情形。點選編號可查看案件紀錄並提出回報或認養申請。"
+        description="查詢每棵路樹的基本資料、健康狀態與認養情形。可在地圖上點選路樹直接申請認養，或點選編號查看案件紀錄。"
       />
 
       <Toolbar>
+        <Segmented<View>
+          value={view}
+          onChange={(value) => {
+            const next = new URLSearchParams(params);
+            if (value === "list") next.set("view", "list");
+            else next.delete("view");
+            setParams(next, { replace: true });
+          }}
+          options={[
+            { value: "map", label: "地圖" },
+            { value: "list", label: "列表" },
+          ]}
+        />
         <Field label="關鍵字">
           <input
             type="search"
@@ -118,6 +155,18 @@ export default function TreeListPage() {
         </label>
       </Toolbar>
 
+      {view === "map" ? (
+        <TreeMapView
+          filters={{
+            search: debouncedSearch,
+            zipcode,
+            spc_common: spcCommon,
+            status,
+            health,
+            adoptable: adoptable || undefined,
+          }}
+        />
+      ) : (
       <AsyncBlock state={trees} empty={<EmptyState title="沒有符合條件的路樹" hint="試著放寬篩選條件或改用其他關鍵字。" />}>
         {(data) =>
           data.results.length === 0 ? (
@@ -184,6 +233,103 @@ export default function TreeListPage() {
           )
         }
       </AsyncBlock>
+      )}
     </>
+  );
+}
+
+function canAdopt(t: MapTree) {
+  return t.is_active && t.adoption_open && !t.is_adopted && t.status === "Alive";
+}
+
+function markerStyle(t: MapTree): MarkerStyle {
+  if (canAdopt(t)) return { color: MAP_COLORS.green };
+  if (t.is_adopted) return { color: MAP_COLORS.blue };
+  return { color: MAP_COLORS.gray, fill: "transparent" };
+}
+
+const LEGEND = [
+  { label: "開放認養", color: MAP_COLORS.green },
+  { label: "已有認養人", color: MAP_COLORS.blue },
+  { label: "未開放認養", color: MAP_COLORS.gray, hollow: true },
+];
+
+/** 地圖檢索：依可視範圍載入符合篩選條件的路樹，點選後可直接申請認養。 */
+function TreeMapView({ filters }: { filters: Omit<TreeQuery, "page" | "page_size"> }) {
+  const { user } = useAuth();
+  const stableFilters = useMemo(() => filters, [JSON.stringify(filters)]); // eslint-disable-line react-hooks/exhaustive-deps
+  const map = useTreesInView(stableFilters);
+  const [selected, setSelected] = useState<MapTree | null>(null);
+  const [focus, setFocus] = useState<FocusTarget | null>(null);
+  const [applied, setApplied] = useState<Set<number>>(new Set());
+  const apply = useAction();
+
+  // 地圖重新載入後用最新資料顯示所選路樹（例如認養狀態改變）
+  const current = selected ? (map.trees.find((t) => t.tree_id === selected.tree_id) ?? selected) : null;
+
+  function select(t: MapTree, fly = false) {
+    setSelected(t);
+    apply.reset();
+    if (fly) setFocus({ lat: Number(t.latitude), lng: Number(t.longitude), key: Date.now() });
+  }
+
+  return (
+    <div className="map-layout">
+      <TreeMap
+        trees={map.trees}
+        selectedId={current?.tree_id}
+        onSelectTree={(t) => select(t)}
+        styleFor={markerStyle}
+        onViewChange={map.onViewChange}
+        focus={focus}
+        legend={filters.adoptable ? LEGEND.slice(0, 1) : LEGEND}
+        overlay={mapStatusText(map)}
+      />
+      <div className="map-side">
+        <MapSearch
+          filters={filters}
+          onPickTree={(t) => select({ ...t, latitude: Number(t.latitude), longitude: Number(t.longitude) }, true)}
+          onPickPlace={(p) => setFocus({ lat: p.lat, lng: p.lng, zoom: 18, key: Date.now() })}
+        />
+        {current ? (
+          <div className="panel">
+            <MapTreeCard tree={current}>
+              <div className="btn-row" style={{ marginTop: 12 }}>
+                {canAdopt(current) &&
+                  (!user ? (
+                    <Link className="btn primary" to={`/login?next=${encodeURIComponent("/trees")}`}>
+                      登入後申請認養
+                    </Link>
+                  ) : applied.has(current.tree_id) ? null : (
+                    <button
+                      className="btn primary"
+                      disabled={apply.busy}
+                      onClick={async () => {
+                        const ok = await apply.run(
+                          () => applyAdoption({ tree_id: current.tree_id }),
+                          "認養申請已送出，請等待管理員審核。",
+                        );
+                        if (ok) setApplied((s) => new Set(s).add(current.tree_id));
+                      }}
+                    >
+                      {apply.busy ? "送出中…" : "申請認養"}
+                    </button>
+                  ))}
+                <Link className="btn" to={`/report?tree=${current.tree_id}`}>
+                  回報問題
+                </Link>
+                <Link className="btn" to={`/trees/${current.tree_id}`}>
+                  詳細資料
+                </Link>
+              </div>
+              {apply.error && <ErrorNote message={apply.error} />}
+              {apply.done && <SuccessNote message={apply.done} />}
+            </MapTreeCard>
+          </div>
+        ) : (
+          <EmptyState title="尚未選擇路樹" hint="在地圖上點選路樹標記，或搜尋路樹編號、地址、地點。" />
+        )}
+      </div>
+    </div>
   );
 }

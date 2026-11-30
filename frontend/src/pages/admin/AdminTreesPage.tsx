@@ -1,12 +1,23 @@
-import { useState, type FormEvent } from "react";
+import { useMemo, useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
 
-import { createTree, listSpecies, listTrees, listZipcodes, removeTree, restoreTree, updateTree } from "../../api/endpoints";
+import {
+  createTree,
+  getTree,
+  listSpecies,
+  listTrees,
+  listZipcodes,
+  removeTree,
+  restoreTree,
+  updateTree,
+} from "../../api/endpoints";
+import { distanceMeters, reverseGeocode } from "../../api/geocode";
 import {
   TREE_HEALTH_LABEL,
   TREE_HEALTH_TONE,
   TREE_STATUS_LABEL,
   TREE_STATUS_TONE,
+  type MapTree,
   type Tree,
   type TreeHealth,
   type TreeInput,
@@ -23,16 +34,23 @@ import {
   PageHeader,
   Pill,
   Segmented,
+  SuccessNote,
   TableWrap,
   Toolbar,
   TreeFlags,
 } from "../../components/ui";
+import MapSearch from "../../components/map/MapSearch";
+import MapTreeCard from "../../components/map/MapTreeCard";
+import TreeMap, { type FocusTarget, type MarkerStyle } from "../../components/map/TreeMap";
+import { MAP_COLORS } from "../../components/map/colors";
+import { mapStatusText, useTreesInView } from "../../components/map/useTreesInView";
 import { formatDateTime } from "../../lib/format";
 import { useAction, useAsync, useDebounced } from "../../lib/hooks";
 
 const PAGE_SIZE = 15;
 
 type Scope = "true" | "false" | "all";
+type View = "map" | "list";
 
 /** 管理路樹資料（企畫書 1.1.4-8）：新增、編輯，移除採軟刪除保留歷史資料。 */
 export default function AdminTreesPage() {
@@ -42,6 +60,10 @@ export default function AdminTreesPage() {
   const [page, setPage] = useState(1);
   const [editing, setEditing] = useState<Tree | null>(null);
   const [creating, setCreating] = useState(false);
+  /** 從地圖新增時預先帶入的座標、郵遞區號與地址 */
+  const [initial, setInitial] = useState<Partial<TreeInput> | null>(null);
+  const [view, setView] = useState<View>("map");
+  const [mapReload, setMapReload] = useState(0);
   const debouncedSearch = useDebounced(search);
   const action = useAction();
 
@@ -64,13 +86,27 @@ export default function AdminTreesPage() {
         title="路樹管理"
         description="新增路樹、編輯既有資料，或將已移除的樹木標示為停用。移除採軟刪除，原有案件、認養與維護紀錄都會保留。"
         actions={
-          <button className="btn primary" onClick={() => setCreating(true)}>
+          <button
+            className="btn primary"
+            onClick={() => {
+              setInitial(null);
+              setCreating(true);
+            }}
+          >
             新增路樹
           </button>
         }
       />
 
       <Toolbar>
+        <Segmented<View>
+          value={view}
+          onChange={setView}
+          options={[
+            { value: "map", label: "地圖" },
+            { value: "list", label: "列表" },
+          ]}
+        />
         <Segmented<Scope>
           value={scope}
           onChange={(value) => {
@@ -115,6 +151,18 @@ export default function AdminTreesPage() {
 
       {action.error && <ErrorNote message={action.error} />}
 
+      {view === "map" ? (
+        <AdminTreeMap
+          key={mapReload}
+          filters={{ is_active: scope === "all" ? "all" : scope === "true", search: debouncedSearch, zipcode }}
+          onEdit={(tree) => setEditing(tree)}
+          onCreateAt={(init) => {
+            setInitial(init);
+            setCreating(true);
+          }}
+          onChanged={() => trees.reload()}
+        />
+      ) : (
       <AsyncBlock state={trees} empty={<EmptyState title="沒有符合條件的路樹" />}>
         {(data) =>
           data.results.length === 0 ? (
@@ -213,10 +261,12 @@ export default function AdminTreesPage() {
           )
         }
       </AsyncBlock>
+      )}
 
       {(editing || creating) && (
         <TreeModal
           tree={editing}
+          initial={initial}
           onClose={() => {
             setEditing(null);
             setCreating(false);
@@ -225,6 +275,7 @@ export default function AdminTreesPage() {
             setEditing(null);
             setCreating(false);
             trees.reload();
+            setMapReload((k) => k + 1);
           }}
         />
       )}
@@ -248,10 +299,23 @@ const EMPTY_FORM: TreeInput = {
   adoption_open: true,
 };
 
-function TreeModal({ tree, onClose, onDone }: { tree: Tree | null; onClose: () => void; onDone: () => void }) {
+function TreeModal({
+  tree,
+  initial,
+  onClose,
+  onDone,
+}: {
+  tree: Tree | null;
+  initial?: Partial<TreeInput> | null;
+  onClose: () => void;
+  onDone: () => void;
+}) {
   const zipcodes = useAsync(() => listZipcodes(), []);
   const species = useAsync(() => listSpecies(), []);
-  const [form, setForm] = useState<TreeInput>(tree ? { ...tree } : EMPTY_FORM);
+  const [form, setForm] = useState<TreeInput>(tree ? { ...tree } : { ...EMPTY_FORM, ...initial });
+  const hasPoint = Boolean(form.latitude && form.longitude);
+  const point = hasPoint ? { lat: Number(form.latitude), lng: Number(form.longitude) } : null;
+  const round6 = (n: number) => Math.round(n * 1e6) / 1e6;
   const action = useAction();
   const isNew = tree === null;
 
@@ -313,6 +377,20 @@ function TreeModal({ tree, onClose, onDone }: { tree: Tree | null; onClose: () =
             maxLength={150}
             onChange={(e) => set("address", e.target.value)}
             required
+          />
+        </Field>
+
+        <Field label="位置" hint="在地圖上點選或拖曳標記設定路樹位置，也可以直接輸入下方的經緯度。">
+          <TreeMap
+            trees={[]}
+            styleFor={() => ({ color: MAP_COLORS.green })}
+            initialCenter={point}
+            persistView={false}
+            compact
+            crosshair
+            pick={point}
+            onMapClick={(lat, lng) => setForm((f) => ({ ...f, latitude: round6(lat), longitude: round6(lng) }))}
+            onPickMove={(lat, lng) => setForm((f) => ({ ...f, latitude: round6(lat), longitude: round6(lng) }))}
           />
         </Field>
 
@@ -400,5 +478,157 @@ function TreeModal({ tree, onClose, onDone }: { tree: Tree | null; onClose: () =
         </div>
       </form>
     </Modal>
+  );
+}
+
+function adminMarkerStyle(t: MapTree): MarkerStyle {
+  if (!t.is_active) return { color: MAP_COLORS.gray, fill: "transparent", dashed: true };
+  if (t.status !== "Alive") return { color: MAP_COLORS.gray };
+  if (t.health === "Poor") return { color: MAP_COLORS.red };
+  if (t.health === "Fair") return { color: MAP_COLORS.yellow };
+  return { color: MAP_COLORS.green };
+}
+
+const ADMIN_LEGEND = [
+  { label: "健康良好", color: MAP_COLORS.green },
+  { label: "普通", color: MAP_COLORS.yellow },
+  { label: "不佳", color: MAP_COLORS.red },
+  { label: "樹樁 / 死亡", color: MAP_COLORS.gray },
+  { label: "已停用", color: MAP_COLORS.gray, hollow: true },
+];
+
+/** 地圖模式：點選路樹編輯 / 停用，或切換到新增模式後在地圖上點選新路樹的位置。 */
+function AdminTreeMap({
+  filters,
+  onEdit,
+  onCreateAt,
+  onChanged,
+}: {
+  filters: { is_active: boolean | "all"; search: string; zipcode: string };
+  onEdit: (tree: Tree) => void;
+  onCreateAt: (initial: Partial<TreeInput>) => void;
+  onChanged: () => void;
+}) {
+  const stableFilters = useMemo(() => filters, [JSON.stringify(filters)]); // eslint-disable-line react-hooks/exhaustive-deps
+  const map = useTreesInView(stableFilters);
+  const [selectedId, setSelectedId] = useState<number | null>(null);
+  const [fallback, setFallback] = useState<MapTree | null>(null);
+  const [focus, setFocus] = useState<FocusTarget | null>(null);
+  const [adding, setAdding] = useState(false);
+  const action = useAction();
+  const selected = map.trees.find((t) => t.tree_id === selectedId) ?? (fallback?.tree_id === selectedId ? fallback : null);
+
+  async function addAt(lat: number, lng: number) {
+    const latitude = Math.round(lat * 1e6) / 1e6;
+    const longitude = Math.round(lng * 1e6) / 1e6;
+    // 郵遞區號先帶入最近一棵已載入路樹的值，地址以 OpenStreetMap 反查，管理員可再修改
+    const nearest = map.trees.reduce<{ t: MapTree; d: number } | null>((best, t) => {
+      const d = distanceMeters({ lat, lng }, { lat: t.latitude, lng: t.longitude });
+      return !best || d < best.d ? { t, d } : best;
+    }, null);
+    const address = await reverseGeocode(lat, lng).catch(() => null);
+    setAdding(false);
+    onCreateAt({
+      latitude,
+      longitude,
+      zipcode: nearest && nearest.d < 1000 ? nearest.t.zipcode : "",
+      address: address ? address.toUpperCase() : "",
+    });
+  }
+
+  return (
+    <>
+      {adding && <InfoNote>新增模式：在地圖上點選新路樹的位置，接著填寫路樹資料。</InfoNote>}
+      <div className="map-layout">
+        <TreeMap
+          trees={map.trees}
+          selectedId={selected?.tree_id}
+          onSelectTree={(t) => {
+            if (adding) return;
+            setSelectedId(t.tree_id);
+            action.reset();
+          }}
+          styleFor={adminMarkerStyle}
+          onViewChange={map.onViewChange}
+          onMapClick={adding ? (lat, lng) => void addAt(lat, lng) : undefined}
+          focus={focus}
+          legend={ADMIN_LEGEND}
+          overlay={mapStatusText(map)}
+          crosshair={adding}
+        />
+        <div className="map-side">
+          <button className={`btn${adding ? " primary" : ""}`} onClick={() => setAdding((a) => !a)}>
+            {adding ? "取消在地圖上新增" : "在地圖上新增路樹"}
+          </button>
+          <MapSearch
+            filters={{ is_active: filters.is_active }}
+            onPickTree={(t) => {
+              setSelectedId(t.tree_id);
+              setFallback({ ...t, latitude: Number(t.latitude), longitude: Number(t.longitude) });
+              setFocus({ lat: Number(t.latitude), lng: Number(t.longitude), key: Date.now() });
+            }}
+            onPickPlace={(p) => setFocus({ lat: p.lat, lng: p.lng, zoom: 18, key: Date.now() })}
+          />
+          {selected ? (
+            <div className="panel">
+              <MapTreeCard tree={selected}>
+                <div className="btn-row" style={{ marginTop: 12 }}>
+                  <button
+                    className="btn primary"
+                    disabled={action.busy}
+                    onClick={() =>
+                      void action.run(async () => {
+                        // 詳情另含 species / tickets / adoptions，編輯表單只需要 Tree 本身的欄位
+                        const { species: _s, tickets: _t, adoptions: _a, ...tree } = await getTree(selected.tree_id);
+                        onEdit(tree);
+                      })
+                    }
+                  >
+                    編輯
+                  </button>
+                  {selected.is_active ? (
+                    <button
+                      className="btn danger"
+                      disabled={action.busy}
+                      onClick={() => {
+                        const extra = selected.is_adopted ? "\n\n這棵樹目前有認養人，停用後認養關係會一併結束。" : "";
+                        if (!window.confirm(`確定要將路樹 #${selected.tree_id} 標示為停用嗎？${extra}`)) return;
+                        void action.run(() => removeTree(selected.tree_id), "已標示為停用").then((ok) => {
+                          if (!ok) return;
+                          setFallback({ ...selected, is_active: false });
+                          map.reload();
+                          onChanged();
+                        });
+                      }}
+                    >
+                      停用
+                    </button>
+                  ) : (
+                    <button
+                      className="btn"
+                      disabled={action.busy}
+                      onClick={() =>
+                        void action.run(() => restoreTree(selected.tree_id), "已恢復").then((ok) => {
+                          if (!ok) return;
+                          setFallback({ ...selected, is_active: true });
+                          map.reload();
+                          onChanged();
+                        })
+                      }
+                    >
+                      恢復
+                    </button>
+                  )}
+                </div>
+                {action.error && <ErrorNote message={action.error} />}
+                {action.done && <SuccessNote message={action.done} />}
+              </MapTreeCard>
+            </div>
+          ) : (
+            <EmptyState title="尚未選擇路樹" hint="點選地圖上的路樹以編輯或停用；顏色代表健康程度。" />
+          )}
+        </div>
+      </div>
+    </>
   );
 }
