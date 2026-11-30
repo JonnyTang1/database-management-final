@@ -45,6 +45,12 @@ class ViolationCreateSerializer(StrictInputSerializer):
     points_deducted = serializers.IntegerField(min_value=1, error_messages={"min_value": "扣除積分必須大於 0。"})
 
 
+class SuspensionLiftSerializer(StrictInputSerializer):
+    reason = serializers.CharField(trim_whitespace=True, max_length=500, error_messages={
+        "blank": "請說明復權原因。", "required": "請說明復權原因。",
+    })
+
+
 class SuspensionCreateSerializer(StrictInputSerializer):
     user_id = serializers.IntegerField()
     reason = serializers.CharField(trim_whitespace=True)
@@ -86,7 +92,9 @@ def application_data(app):
             "applicant_current_adoptions": app.applicant_current_adoptions,
             "applicant_total_points": app.applicant_points_earned - app.applicant_points_deducted,
             "applicant_violation_count": app.applicant_violation_count,
+            # 目前是否停權中；已復權的停權只計入 applicant_suspension_count
             "applicant_suspended": app.applicant_suspended,
+            "applicant_suspension_count": app.applicant_suspension_count,
         })
     return data
 
@@ -162,6 +170,12 @@ def suspension_data(suspension, terminated):
         "suspended_by_name": suspension.suspended_by.name,
         "suspended_at": suspension.suspended_at,
         "terminated_applications": terminated,
+        # 復權紀錄；NULL 表示仍在停權中
+        "is_active": suspension.lifted_at is None,
+        "lifted_at": suspension.lifted_at,
+        "lifted_by": suspension.lifted_by_id,
+        "lifted_by_name": _name(suspension.lifted_by),
+        "lift_reason": suspension.lift_reason,
     }
 
 
@@ -176,4 +190,5 @@ def adopter_data(user):
         "points_deducted": user.s_points_deducted,
         "last_violation_at": user.s_last_violation_at,
         "suspended": user.s_suspended,
+        "suspension_count": user.s_suspension_count,
     }

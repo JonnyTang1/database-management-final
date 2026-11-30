@@ -73,7 +73,13 @@ export default function AdminAdoptionsPage() {
                         <div className="inline">
                           <strong>申請 #{app.application_id}</strong>
                           <Pill tone={APPLICATION_STATUS_TONE[app.status]}>{APPLICATION_STATUS_LABEL[app.status]}</Pill>
-                          {app.applicant_suspended && <Pill tone="error">有停權紀錄</Pill>}
+                          {app.applicant_suspended ? (
+                            <Pill tone="error">停權中</Pill>
+                          ) : (
+                            app.applicant_suspension_count > 0 && (
+                              <Pill tone="warn">曾停權 {app.applicant_suspension_count} 次</Pill>
+                            )
+                          )}
                         </div>
                         <p style={{ marginTop: 6 }}>
                           <strong>{app.user_name}</strong> 申請認養{" "}
@@ -164,10 +170,16 @@ function ReviewModal({
         {app.applicant_violation_count} 次
       </p>
 
-      {app.applicant_suspended && (
-        <div className="note note-warn" style={{ marginTop: 12 }}>
-          這位申請人有停權紀錄，核准前請確認已了解其過去的違規情形。
+      {app.applicant_suspended ? (
+        <div className="note note-error" style={{ marginTop: 12 }}>
+          這位申請人目前停權中，無法核准。若要核准，請先到「停權管理」為其復權。
         </div>
+      ) : (
+        app.applicant_suspension_count > 0 && (
+          <div className="note note-warn" style={{ marginTop: 12 }}>
+            這位申請人曾被停權 {app.applicant_suspension_count} 次（已復權），核准前請確認已了解其過去的違規情形。
+          </div>
+        )
       )}
       {app.applicant_current_adoptions >= 3 && (
         <InfoNote>申請人目前已認養 {app.applicant_current_adoptions} 棵樹，請一併評估是否有餘力照護。</InfoNote>

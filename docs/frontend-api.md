@@ -293,9 +293,10 @@
 |---|---|---|
 | GET | `/api/adoptions/violations/?mine=&user_id=` | 非管理員必須帶 `mine=true` |
 | POST | `/api/adoptions/violations/` | `{application_id, ticket_id, reason, points_deducted}`；`points_deducted > 0`，`ticket_id` 可為 `null` |
-| GET | `/api/adoptions/adopters/` | 管理員：以認養人為單位的彙總 `AdopterSummary[]`，依違規次數排序 |
-| GET | `/api/adoptions/suspensions/` | `Suspension[]`，含 `terminated_applications`（本次停權終止的 `application_id` 陣列） |
+| GET | `/api/adoptions/adopters/` | 管理員：以認養人為單位的彙總 `AdopterSummary[]`，依違規次數排序；`suspended` 為目前停權中、`suspension_count` 為歷來停權次數（含已復權） |
+| GET | `/api/adoptions/suspensions/?user_id=&active=` | `Suspension[]`，含 `terminated_applications`（本次停權終止的 `application_id` 陣列）與復權紀錄 `is_active`、`lifted_at`、`lifted_by`、`lifted_by_name`、`lift_reason`；`active=true` 只看停權中、`false` 只看已復權 |
 | POST | `/api/adoptions/suspensions/` | `{user_id, reason, application_ids}` |
+| POST | `/api/adoptions/suspensions/<id>/lift/` | **復權** `{reason}`（管理員）：記錄 `lifted_at`、`lifted_by`、`lift_reason`；已復權回 400 |
 
 **停權的處理**（一筆 `SUSPENSION` 可終止多筆認養）：
 
@@ -304,6 +305,11 @@
    `released_at = now()`、`end_reason = 'suspended'`、`suspension_id = 新建立的編號`
 3. 對應的路樹重新開放申請（`adoption_open = TRUE`）
 4. 不刪除任何歷史資料
+
+**停權中**指有尚未復權（`lifted_at IS NULL`）的 `SUSPENSION`：停權中不得提出新申請、也不能被核准。
+**復權**只恢復申請資格：停權時終止的認養、自動駁回的申請都不會恢復，停權與復權紀錄都保留；
+審核申請時以 `applicant_suspended`（目前停權中）與 `applicant_suspension_count`（歷來停權次數）提供參考。
+復權後若再次違規，可以再建立新的停權。
 
 ---
 

@@ -57,7 +57,11 @@ class AdoptionApplication(models.Model):
 
 
 class Suspension(models.Model):
-    """管理員因違規過多而終止認養資格的紀錄；一筆可終止多筆認養。"""
+    """管理員因違規過多而終止認養資格的紀錄；一筆可終止多筆認養。
+
+    停權期間不得提出或被核准新的認養申請；管理員復權後（lifted_at 有值）恢復申請資格，
+    原紀錄與已終止的認養都保留，不會恢復。
+    """
 
     suspension_id = models.AutoField("停權編號", primary_key=True)
     user = models.ForeignKey(
@@ -76,12 +80,40 @@ class Suspension(models.Model):
         verbose_name="執行停權的管理員",
     )
     suspended_at = models.DateTimeField("停權時間", default=timezone.now)
+    # 復權紀錄；NULL 表示仍在停權中
+    lifted_at = models.DateTimeField("復權時間", null=True, blank=True)
+    lifted_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        db_column="lifted_by",
+        related_name="suspensions_lifted",
+        verbose_name="執行復權的管理員",
+    )
+    lift_reason = models.TextField("復權原因", null=True, blank=True)
 
     class Meta:
         db_table = "suspension"
         verbose_name = "停權紀錄"
         verbose_name_plural = "停權紀錄"
         ordering = ["-suspended_at"]
+        constraints = [
+            # 復權的三個欄位必須同時有值或同時為 NULL
+            models.CheckConstraint(
+                condition=Q(lifted_at__isnull=True, lifted_by__isnull=True, lift_reason__isnull=True)
+                | Q(lifted_at__isnull=False, lifted_by__isnull=False, lift_reason__isnull=False),
+                name="suspension_lift_record_complete",
+            ),
+            models.CheckConstraint(
+                condition=Q(lifted_at__isnull=True) | Q(lifted_at__gte=models.F("suspended_at")),
+                name="suspension_lifted_after_suspended",
+            ),
+        ]
+
+    @property
+    def is_active(self):
+        return self.lifted_at is None
 
     def __str__(self):
         return f"停權 #{self.suspension_id}"

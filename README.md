@@ -123,6 +123,7 @@ cd backend && pip install -r requirements.txt && DJANGO_USE_SQLITE=1 DJANGO_DEBU
 | `GET violations/?mine=true&user_id=&application_id=`、`POST violations/` | 本人 / 管理員 | 違規紀錄；`ticket_id` 須為該認養路樹的案件 |
 | `GET adopters/` | 管理員 | 認養人彙總（違規多、積分低的在前），停權管理用 |
 | `GET suspensions/`、`POST suspensions/` `{user_id, reason, application_ids}` | 管理員 | 停權；`application_ids` 空陣列表示終止全部進行中的認養，並駁回其審核中的申請 |
+| `POST suspensions/<id>/lift/` `{reason}` | 管理員 | 復權：停權中不得申請認養，復權後恢復申請資格；停權紀錄與已終止的認養保留 |
 
 積分（企畫書假設 A7）不另存，查詢時以子查詢計算：Σ 已核准日誌 `points_earned` − Σ 違規 `points_deducted`。
 
@@ -160,7 +161,7 @@ cd backend && pip install -r requirements.txt && DJANGO_USE_SQLITE=1 DJANGO_DEBU
 | 管理員 | 維護結果檢查 | `/manage/results` | 1.1.4-2 檢查案件處理結果（可要求補件） |
 | 管理員 | 認養申請審核 | `/manage/adoptions` | 1.1.4-4 審核認養申請（附申請人歷史紀錄） |
 | 管理員 | 維護日誌與積分 | `/manage/care-logs` | 1.1.4-5 審核日誌、給分與記錄違規 |
-| 管理員 | 停權管理 | `/manage/suspensions` | 1.1.4-7 管理認養停權 |
+| 管理員 | 停權管理 | `/manage/suspensions` | 1.1.4-7 管理認養停權；可為停權中的使用者復權（需填原因，恢復申請資格，紀錄保留） |
 | 管理員 | 種樹許願審核 | `/manage/wishes` | 1.1.4-9 審核及分派種樹許願 |
 | 管理員 | 維護人員範圍 | `/manage/workers` | 1.1.4-6 指定維護人員的維護範圍（地圖顯示各區人力，紅框為無人負責） |
 | 管理員 | 使用者管理 | `/manage/users`、`/manage/users/new` | 查詢、建立使用者（任何角色）、編輯角色與狀態、停用 / 啟用、重設密碼 |

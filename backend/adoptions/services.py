@@ -5,7 +5,7 @@
 - 1.1.4-4 審核認養申請          → review_application
 - 1.1.2-4 提交維護日誌          → submit_care_log
 - 1.1.4-5 審核日誌、記錄違規    → review_care_log / record_violation
-- 1.1.4-7 管理認養停權          → suspend_adopter
+- 1.1.4-7 管理認養停權          → suspend_adopter / lift_suspension（復權）
 - （補充）認養人自願結束認養    → release_adoption
 - 1.1.4-8 路樹軟刪除時結束認養  → end_adoptions_for_removed_tree（供 trees 呼叫）
 
@@ -24,7 +24,7 @@ from trees.models import Tree
 
 from .models import Adoption, AdoptionApplication, CareLog, LogPhoto, Suspension, Violation
 from core.api import BusinessRuleError, get_or_404, is_admin
-from .selectors import current_adoption_of_tree, has_suspension
+from .selectors import current_adoption_of_tree, has_active_suspension
 
 AUTO_REJECT_TAKEN = "此路樹已由其他申請人認養，系統自動駁回。"
 AUTO_REJECT_SUSPENDED = "申請人已被停權，系統自動駁回。"
@@ -46,8 +46,8 @@ def _reopen_tree(tree_id):
 def apply_for_adoption(*, user, tree_id):
     if user.role != User.Role.GENERAL:
         raise PermissionDenied("只有一般使用者可以申請認養。")
-    if has_suspension(user.pk):
-        raise BusinessRuleError("帳號有停權紀錄，無法提出新的認養申請。")
+    if has_active_suspension(user.pk):
+        raise BusinessRuleError("帳號目前停權中，無法提出新的認養申請；如需恢復資格請與管理員聯繫。")
 
     tree = _lock_tree(tree_id)
     if tree is None or not tree.is_active:
@@ -82,8 +82,8 @@ def review_application(*, admin, application_id, status, review_note=None):
         applicant = app.user
         if not applicant.is_active:
             raise BusinessRuleError("申請人的帳號已停用，無法核准。")
-        if has_suspension(applicant.pk):
-            raise BusinessRuleError("申請人有停權紀錄，無法核准。")
+        if has_active_suspension(applicant.pk):
+            raise BusinessRuleError("申請人目前停權中，無法核准；如需核准請先為其復權。")
 
     app.status = status
     app.reviewed_by = admin
@@ -233,4 +233,21 @@ def suspend_adopter(*, admin, user_id, reason, application_ids=()):
         status=AdoptionApplication.Status.REJECTED, reviewed_by=admin, reviewed_at=now,
         review_note=AUTO_REJECT_SUSPENDED,
     )
+    return suspension
+
+
+@transaction.atomic
+def lift_suspension(*, admin, suspension_id, reason):
+    """復權：記錄復權時間、管理員與原因，恢復該使用者申請認養的資格。
+
+    只恢復「之後可以再申請」的資格；停權時終止的認養、自動駁回的申請都維持原狀，
+    原有的停權紀錄也保留，供日後審核申請時參考。
+    """
+    suspension = get_or_404(Suspension.objects.select_for_update(), "找不到這筆停權紀錄。", pk=suspension_id)
+    if suspension.lifted_at is not None:
+        raise BusinessRuleError("這筆停權已經復權了。")
+    suspension.lifted_at = timezone.now()
+    suspension.lifted_by = admin
+    suspension.lift_reason = reason
+    suspension.save(update_fields=["lifted_at", "lifted_by", "lift_reason"])
     return suspension

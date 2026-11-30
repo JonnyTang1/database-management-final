@@ -294,6 +294,79 @@ class ViolationAndSuspensionTests(AdoptionApiTestBase):
         self.assertEqual(res.status_code, 403)
 
 
+class SuspensionLiftTests(AdoptionApiTestBase):
+    """復權：恢復申請資格，但停權紀錄與已終止的認養保留。"""
+
+    def setUp(self):
+        super().setUp()
+        self.app1 = self.adopt(self.alice, self.tree)
+        res = self.client_for(self.admin).post(
+            "/api/adoptions/suspensions/", {"user_id": self.alice.pk, "reason": "違規過多"}, format="json"
+        )
+        self.suspension_id = res.json()["suspension_id"]
+
+    def lift(self, user=None, reason="已完成照護課程，改善情形良好", suspension_id=None):
+        return self.client_for(user or self.admin).post(
+            f"/api/adoptions/suspensions/{suspension_id or self.suspension_id}/lift/", {"reason": reason}, format="json"
+        )
+
+    def test_lift_restores_application_but_keeps_history(self):
+        self.assertEqual(self.apply(self.alice, self.tree2).status_code, 400)
+        res = self.lift()
+        self.assertEqual(res.status_code, 200, res.content)
+        body = res.json()
+        self.assertFalse(body["is_active"])
+        self.assertEqual(body["lifted_by_name"], "管理員")
+        self.assertEqual(body["lift_reason"], "已完成照護課程，改善情形良好")
+        self.assertEqual(body["terminated_applications"], [self.app1])
+
+        # 可再申請、也能被核准
+        app_id = self.adopt(self.alice, self.tree2)
+        self.assertTrue(Adoption.objects.filter(pk=app_id, released_at__isnull=True).exists())
+        # 停權時終止的認養不會恢復
+        self.assertEqual(Adoption.objects.get(pk=self.app1).end_reason, "suspended")
+        # 管理員仍看得到歷來的停權次數，但已不是停權中
+        summary = {r["user_name"]: r for r in self.client_for(self.admin).get("/api/adoptions/adopters/").json()}
+        self.assertFalse(summary["Alice"]["suspended"])
+        self.assertEqual(summary["Alice"]["suspension_count"], 1)
+
+    def test_application_review_shows_history(self):
+        self.lift()
+        app_id = self.apply(self.alice, self.tree2).json()["application_id"]
+        rows = self.client_for(self.admin).get("/api/adoptions/applications/?status=submitted").json()["results"]
+        row = next(r for r in rows if r["application_id"] == app_id)
+        self.assertFalse(row["applicant_suspended"])
+        self.assertEqual(row["applicant_suspension_count"], 1)
+
+    def test_cannot_lift_twice_and_reason_required(self):
+        self.assertEqual(self.lift(reason=" ").status_code, 400)
+        self.assertEqual(self.lift().status_code, 200)
+        self.assertEqual(self.lift().status_code, 400)
+        self.assertEqual(self.lift(suspension_id=999).status_code, 404)
+
+    def test_only_admin(self):
+        self.assertEqual(self.lift(user=self.alice).status_code, 403)
+        self.assertTrue(Suspension.objects.get(pk=self.suspension_id).is_active)
+
+    def test_can_be_suspended_again_after_lift(self):
+        self.lift()
+        self.adopt(self.alice, self.tree2)
+        res = self.client_for(self.admin).post(
+            "/api/adoptions/suspensions/", {"user_id": self.alice.pk, "reason": "再次違規"}, format="json"
+        )
+        self.assertEqual(res.status_code, 201, res.content)
+        self.assertEqual(self.apply(self.alice, self.make_tree(3)).status_code, 400)
+        active = self.client_for(self.admin).get("/api/adoptions/suspensions/?active=true").json()
+        self.assertEqual([s["reason"] for s in active], ["再次違規"])
+        self.assertEqual(len(self.client_for(self.admin).get("/api/adoptions/suspensions/").json()), 2)
+
+    def test_database_constraint(self):
+        from django.db import IntegrityError, transaction
+
+        with self.assertRaises(IntegrityError), transaction.atomic():
+            Suspension.objects.filter(pk=self.suspension_id).update(lifted_at=timezone.now())
+
+
 class TreeRemovalTests(AdoptionApiTestBase):
     def test_end_adoptions_for_removed_tree(self):
         from adoptions.services import end_adoptions_for_removed_tree

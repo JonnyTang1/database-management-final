@@ -425,6 +425,10 @@ export interface SuspensionRow {
   reason: string;
   suspended_by: number;
   suspended_at: string;
+  /** 復權紀錄；種子資料省略時視為停權中 */
+  lifted_at?: string | null;
+  lifted_by?: number | null;
+  lift_reason?: string | null;
 }
 
 export const suspensions: SuspensionRow[] = [

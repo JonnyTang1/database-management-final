@@ -323,11 +323,25 @@ function toViolation(row: seed.ViolationRow): Violation {
   };
 }
 
+/** 目前停權中（有尚未復權的停權紀錄）；與後端 has_active_suspension 相同。 */
+function isSuspended(userId: number): boolean {
+  return db.suspensions.some((s) => s.user_id === userId && !s.lifted_at);
+}
+
+function suspensionCount(userId: number): number {
+  return db.suspensions.filter((s) => s.user_id === userId).length;
+}
+
 function toSuspension(row: seed.SuspensionRow): Suspension {
   return {
     ...row,
     user_name: userName(row.user_id) ?? "",
     suspended_by_name: userName(row.suspended_by) ?? "",
+    is_active: !row.lifted_at,
+    lifted_at: row.lifted_at ?? null,
+    lifted_by: row.lifted_by ?? null,
+    lifted_by_name: userName(row.lifted_by ?? null),
+    lift_reason: row.lift_reason ?? null,
     terminated_applications: db.adoptions
       .filter((a) => a.suspension_id === row.suspension_id)
       .map((a) => a.application_id),
@@ -426,7 +440,8 @@ function toApplicationItem(row: seed.ApplicationRow): AdoptionApplicationReviewI
     applicant_current_adoptions: userAdoptions.filter((a) => a.released_at === null).length,
     applicant_total_points: summaries.reduce((sum, a) => sum + a.net_points, 0),
     applicant_violation_count: summaries.reduce((sum, a) => sum + a.violation_count, 0),
-    applicant_suspended: db.suspensions.some((s) => s.user_id === row.user_id),
+    applicant_suspended: isSuspended(row.user_id),
+    applicant_suspension_count: suspensionCount(row.user_id),
   };
 }
 
@@ -1256,7 +1271,7 @@ route("GET", "/adoptions/applications/", ({ query }) => {
 route("POST", "/adoptions/applications/", ({ body }) => {
   const user = me();
   if (user.role !== "general") throw forbidden("只有一般使用者可以申請認養");
-  if (db.suspensions.some((s) => s.user_id === user.user_id)) throw bad("帳號有停權紀錄，無法提出新的認養申請");
+  if (isSuspended(user.user_id)) throw bad("帳號目前停權中，無法提出新的認養申請；如需恢復資格請與管理員聯繫。");
   const treeId = int(body, "tree_id");
   const tree = db.trees.find((t) => t.tree_id === treeId);
   if (!tree || !tree.is_active) throw bad("請選擇一棵有效的路樹");
@@ -1286,6 +1301,7 @@ route("POST", "/adoptions/applications/:id/review/", ({ params, body }) => {
   const status = str(body, "status");
   if (status !== "approved" && status !== "rejected") throw bad("審核結果只能是核准或駁回");
   if (status === "approved" && currentAdoptionOfTree(row.tree_id)) throw bad("這棵樹已經有認養人了");
+  if (status === "approved" && isSuspended(row.user_id)) throw bad("申請人目前停權中，無法核准；如需核准請先為其復權。");
   row.status = status;
   row.reviewed_by = admin.user_id;
   row.reviewed_at = now();
@@ -1465,7 +1481,8 @@ route("GET", "/adoptions/adopters/", () => {
       violation_count: 0,
       points_deducted: 0,
       last_violation_at: null,
-      suspended: db.suspensions.some((s) => s.user_id === a.user_id),
+      suspended: isSuspended(a.user_id),
+      suspension_count: suspensionCount(a.user_id),
     };
     entry.current_adoptions += a.released_at === null ? 1 : 0;
     entry.total_points += a.net_points;
@@ -1485,6 +1502,19 @@ route("GET", "/adoptions/adopters/", () => {
 route("GET", "/adoptions/suspensions/", () => {
   requireAdmin();
   return [...db.suspensions].sort((a, b) => b.suspended_at.localeCompare(a.suspended_at)).map(toSuspension);
+});
+
+route("POST", "/adoptions/suspensions/:id/lift/", ({ params, body }) => {
+  const admin = requireAdmin();
+  const row = db.suspensions.find((s) => s.suspension_id === num(params[0]));
+  if (!row) throw notFound("找不到這筆停權紀錄。");
+  const reason = str(body, "reason").trim();
+  if (!reason) throw new HttpError(400, "請說明復權原因。", { reason: ["請說明復權原因。"] });
+  if (row.lifted_at) throw bad("這筆停權已經復權了。");
+  row.lifted_at = now();
+  row.lifted_by = admin.user_id;
+  row.lift_reason = reason;
+  return toSuspension(row);
 });
 
 route("POST", "/adoptions/suspensions/", ({ body }) => {

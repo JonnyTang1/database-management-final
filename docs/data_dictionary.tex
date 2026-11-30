@@ -306,6 +306,9 @@
 \texttt{reason} & \texttt{TEXT} &  & N & 停權原因 \\
 \texttt{suspended\_by} & \texttt{INT} & FK & N & 執行停權的管理員，參照 USERS\allowbreak(user\_\allowbreak id) \\
 \texttt{suspended\_at} & \texttt{DATETIME} &  & N & 停權時間 \\
+\texttt{lifted\_at} & \texttt{DATETIME} &  & Y & 復權時間；NULL 表示仍在停權中 \\
+\texttt{lifted\_by} & \texttt{INT} & FK & Y & 執行復權的管理員，參照 USERS\allowbreak(user\_\allowbreak id) \\
+\texttt{lift\_reason} & \texttt{TEXT} &  & Y & 復權原因；與 lifted\_at、lifted\_by 同時有值或同時為 NULL \\
 \bottomrule
 \caption{資料表 \texttt{SUSPENSION} 的欄位資訊}\label{tab:suspension}\\
 \end{longtable}

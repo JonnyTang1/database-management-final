@@ -481,7 +481,10 @@ export interface AdoptionApplicationReviewItem extends AdoptionApplication {
   applicant_current_adoptions: number;
   applicant_total_points: number;
   applicant_violation_count: number;
+  /** 申請人目前停權中 */
   applicant_suspended: boolean;
+  /** 申請人歷來停權次數（含已復權），供審核參考 */
+  applicant_suspension_count: number;
 }
 
 export interface Adoption {
@@ -565,6 +568,13 @@ export interface Suspension {
   suspended_at: string;
   /** 本次停權終止的認養（application_id） */
   terminated_applications: number[];
+  /** 仍在停權中（尚未復權） */
+  is_active: boolean;
+  /** 復權紀錄；停權中時皆為 null */
+  lifted_at: string | null;
+  lifted_by: number | null;
+  lifted_by_name: string | null;
+  lift_reason: string | null;
 }
 
 export interface SuspensionInput {
@@ -585,7 +595,10 @@ export interface AdopterSummary {
   points_deducted: number;
   /** 最近一次違規時間 */
   last_violation_at: string | null;
+  /** 目前停權中（有尚未復權的停權紀錄） */
   suspended: boolean;
+  /** 歷來停權次數（含已復權） */
+  suspension_count: number;
 }
 
 // ---------------------------------------------------------------- WISH_REQUEST

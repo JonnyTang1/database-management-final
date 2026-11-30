@@ -14,7 +14,7 @@ from .models import Adoption, AdoptionApplication, CareLog, LogPhoto, Suspension
 from core.api import IsBusinessAdmin, flag, get_or_404, int_param, is_admin, paginated, status_filter, validated
 from .serializers import (
     ApplicationCreateSerializer, CareLogCreateSerializer, CareLogReviewSerializer, ReviewSerializer,
-    SuspensionCreateSerializer, ViolationCreateSerializer, adopter_data, adoption_data, application_data,
+    SuspensionCreateSerializer, SuspensionLiftSerializer, ViolationCreateSerializer, adopter_data, adoption_data, application_data,
     care_log_data, suspension_data, violation_data,
 )
 
@@ -222,7 +222,12 @@ class SuspensionListCreateView(APIView):
     permission_classes = [IsAuthenticated, IsBusinessAdmin]
 
     def get(self, request):
-        queryset = Suspension.objects.select_related("user", "suspended_by").order_by("-suspended_at", "-suspension_id")
+        queryset = Suspension.objects.select_related("user", "suspended_by", "lifted_by").order_by(
+            "-suspended_at", "-suspension_id"
+        )
+        active = request.query_params.get("active", "")
+        if active in ("true", "false"):
+            queryset = queryset.filter(lifted_at__isnull=(active == "true"))
         user_id = int_param(request, "user_id")
         if user_id is not None:
             queryset = queryset.filter(user_id=user_id)
@@ -231,5 +236,17 @@ class SuspensionListCreateView(APIView):
     def post(self, request):
         data = validated(SuspensionCreateSerializer, request)
         suspension = services.suspend_adopter(admin=request.user, **data)
-        queryset = Suspension.objects.select_related("user", "suspended_by").filter(pk=suspension.pk)
+        queryset = Suspension.objects.select_related("user", "suspended_by", "lifted_by").filter(pk=suspension.pk)
         return Response(_suspensions_data(queryset)[0], status=status.HTTP_201_CREATED)
+
+
+class SuspensionLiftView(APIView):
+    """POST {reason}（管理員）：復權，恢復申請認養的資格；停權紀錄與已終止的認養保留。"""
+
+    permission_classes = [IsAuthenticated, IsBusinessAdmin]
+
+    def post(self, request, pk):
+        data = validated(SuspensionLiftSerializer, request)
+        services.lift_suspension(admin=request.user, suspension_id=pk, reason=data["reason"])
+        queryset = Suspension.objects.select_related("user", "suspended_by", "lifted_by").filter(pk=pk)
+        return Response(_suspensions_data(queryset)[0])

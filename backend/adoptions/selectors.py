@@ -49,7 +49,8 @@ def user_stats(user_ref, prefix):
     """以 OuterRef(user_ref) 指向的使用者計算其名下全部認養的彙總。
 
     回傳 annotate 用的 dict，鍵為 {prefix}current_adoptions、{prefix}points_earned、
-    {prefix}points_deducted、{prefix}violation_count、{prefix}suspended。
+    {prefix}points_deducted、{prefix}violation_count、{prefix}suspended（目前停權中）、
+    {prefix}suspension_count（歷來停權次數，含已復權）。
     """
     user = OuterRef(user_ref)
     current = Adoption.objects.filter(application__user=user, released_at__isnull=True)
@@ -60,7 +61,8 @@ def user_stats(user_ref, prefix):
         f"{prefix}points_earned": _int(approved, "adoption__application__user", Sum("points_earned")),
         f"{prefix}points_deducted": _int(violations, "adoption__application__user", Sum("points_deducted")),
         f"{prefix}violation_count": _int(violations, "adoption__application__user", Count("violation_id")),
-        f"{prefix}suspended": Exists(Suspension.objects.filter(user=user)),
+        f"{prefix}suspended": Exists(Suspension.objects.filter(user=user, lifted_at__isnull=True)),
+        f"{prefix}suspension_count": _int(Suspension.objects.filter(user=user), "user", Count("suspension_id")),
     }
 
 
@@ -87,8 +89,9 @@ def adopter_summaries():
     )
 
 
-def has_suspension(user_id):
-    return Suspension.objects.filter(user_id=user_id).exists()
+def has_active_suspension(user_id):
+    """目前是否停權中（有尚未復權的停權紀錄）。"""
+    return Suspension.objects.filter(user_id=user_id, lifted_at__isnull=True).exists()
 
 
 def current_adoption_of_tree(tree_id):
