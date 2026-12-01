@@ -50,9 +50,9 @@ export interface UserRow {
 }
 
 export const users: UserRow[] = [
-  { user_id: 1, name: "王小明", email: "ming@example.com", password: "demo1234", last_login: daysAgo(0, 9), role: "general", account_status: "active" },
+  { user_id: 1, name: "王小明", email: "user@example.com", password: "demo1234", last_login: daysAgo(0, 9), role: "general", account_status: "active" },
   { user_id: 2, name: "陳怡君", email: "yijun@example.com", password: "demo1234", last_login: daysAgo(2, 20), role: "general", account_status: "active" },
-  { user_id: 3, name: "林志豪", email: "zhihao@example.com", password: "demo1234", last_login: daysAgo(0, 8), role: "worker", account_status: "active" },
+  { user_id: 3, name: "林志豪", email: "maintain@example.com", password: "demo1234", last_login: daysAgo(0, 8), role: "worker", account_status: "active" },
   { user_id: 4, name: "黃美玲", email: "meiling@example.com", password: "demo1234", last_login: daysAgo(1, 8), role: "worker", account_status: "active" },
   { user_id: 5, name: "吳承翰", email: "admin@example.com", password: "demo1234", last_login: daysAgo(0, 8), role: "admin", account_status: "active" },
   { user_id: 6, name: "李大華", email: "dahua@example.com", password: "demo1234", last_login: daysAgo(9, 21), role: "general", account_status: "active" },
