@@ -21,8 +21,9 @@ class AdoptionAdmin(admin.ModelAdmin):
 
 @admin.register(Suspension)
 class SuspensionAdmin(admin.ModelAdmin):
-    list_display = ("suspension_id", "user", "suspended_by", "suspended_at")
-    autocomplete_fields = ("user", "suspended_by")
+    list_display = ("suspension_id", "user", "suspended_by", "suspended_at", "lifted_by", "lifted_at")
+    list_filter = (("lifted_at", admin.EmptyFieldListFilter),)
+    autocomplete_fields = ("user", "suspended_by", "lifted_by")
 
 
 @admin.register(CareLog)

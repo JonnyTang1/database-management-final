@@ -9,6 +9,10 @@ COPY frontend/package.json frontend/package-lock.json ./
 RUN npm ci
 
 COPY frontend/ ./
+
+# 0（預設）連接 Django 後端；設為 1 時改用前端內建的 mock 資料，可在沒有後端時單獨展示
+ARG VITE_USE_MOCK=0
+ENV VITE_USE_MOCK=${VITE_USE_MOCK}
 RUN npm run build
 
 # ---------- Stage 2: nginx serving the SPA + proxying Django ----------

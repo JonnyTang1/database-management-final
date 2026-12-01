@@ -1,0 +1,1415 @@
+{
+ "reference_date": "2026-11-25",
+ "adoptions": [
+  {
+   "application_id": 4001,
+   "adopted_at": "2026-07-30T10:00:00.000Z",
+   "released_at": null,
+   "end_reason": null,
+   "suspension_id": null
+  },
+  {
+   "application_id": 4002,
+   "adopted_at": "2026-08-23T10:00:00.000Z",
+   "released_at": null,
+   "end_reason": null,
+   "suspension_id": null
+  },
+  {
+   "application_id": 4003,
+   "adopted_at": "2026-06-29T10:00:00.000Z",
+   "released_at": "2026-11-10T10:00:00.000Z",
+   "end_reason": "suspended",
+   "suspension_id": 5001
+  },
+  {
+   "application_id": 4004,
+   "adopted_at": "2026-09-07T10:00:00.000Z",
+   "released_at": null,
+   "end_reason": null,
+   "suspension_id": null
+  },
+  {
+   "application_id": 4009,
+   "adopted_at": "2026-05-10T10:00:00.000Z",
+   "released_at": "2026-11-10T10:00:00.000Z",
+   "end_reason": "suspended",
+   "suspension_id": 5001
+  }
+ ],
+ "applications": [
+  {
+   "application_id": 4001,
+   "user_id": 1,
+   "tree_id": 189565,
+   "applied_at": "2026-07-28T10:00:00.000Z",
+   "status": "approved",
+   "reviewed_by": 5,
+   "reviewed_at": "2026-07-30T10:00:00.000Z",
+   "review_note": "申請人住在同一條街，核准。"
+  },
+  {
+   "application_id": 4002,
+   "user_id": 1,
+   "tree_id": 200540,
+   "applied_at": "2026-08-22T10:00:00.000Z",
+   "status": "approved",
+   "reviewed_by": 5,
+   "reviewed_at": "2026-08-23T10:00:00.000Z",
+   "review_note": "過往紀錄良好。"
+  },
+  {
+   "application_id": 4003,
+   "user_id": 6,
+   "tree_id": 196124,
+   "applied_at": "2026-06-28T10:00:00.000Z",
+   "status": "approved",
+   "reviewed_by": 5,
+   "reviewed_at": "2026-06-29T10:00:00.000Z",
+   "review_note": "核准。"
+  },
+  {
+   "application_id": 4004,
+   "user_id": 7,
+   "tree_id": 198043,
+   "applied_at": "2026-09-06T10:00:00.000Z",
+   "status": "approved",
+   "reviewed_by": 5,
+   "reviewed_at": "2026-09-07T10:00:00.000Z",
+   "review_note": "核准。"
+  },
+  {
+   "application_id": 4005,
+   "user_id": 2,
+   "tree_id": 192762,
+   "applied_at": "2026-11-20T10:00:00.000Z",
+   "status": "submitted",
+   "reviewed_by": null,
+   "reviewed_at": null,
+   "review_note": null
+  },
+  {
+   "application_id": 4006,
+   "user_id": 7,
+   "tree_id": 193781,
+   "applied_at": "2026-11-22T10:00:00.000Z",
+   "status": "submitted",
+   "reviewed_by": null,
+   "reviewed_at": null,
+   "review_note": null
+  },
+  {
+   "application_id": 4007,
+   "user_id": 6,
+   "tree_id": 201250,
+   "applied_at": "2026-11-23T10:00:00.000Z",
+   "status": "submitted",
+   "reviewed_by": null,
+   "reviewed_at": null,
+   "review_note": null
+  },
+  {
+   "application_id": 4008,
+   "user_id": 2,
+   "tree_id": 204026,
+   "applied_at": "2026-10-16T10:00:00.000Z",
+   "status": "rejected",
+   "reviewed_by": 5,
+   "reviewed_at": "2026-10-18T10:00:00.000Z",
+   "review_note": "同時申請數量過多，請先完成現有認養。"
+  },
+  {
+   "application_id": 4009,
+   "user_id": 6,
+   "tree_id": 205521,
+   "applied_at": "2026-05-09T10:00:00.000Z",
+   "status": "approved",
+   "reviewed_by": 5,
+   "reviewed_at": "2026-05-10T10:00:00.000Z",
+   "review_note": "核准。"
+  }
+ ],
+ "assignments": [
+  {
+   "assignment_id": 2001,
+   "ticket_id": 1001,
+   "assignee_id": 3,
+   "assigned_by": 5,
+   "assigned_at": "2026-10-29T10:00:00.000Z",
+   "due_date": "2026-11-03"
+  },
+  {
+   "assignment_id": 2002,
+   "ticket_id": 1002,
+   "assignee_id": 4,
+   "assigned_by": 5,
+   "assigned_at": "2026-11-05T10:00:00.000Z",
+   "due_date": "2026-11-12"
+  },
+  {
+   "assignment_id": 2003,
+   "ticket_id": 1003,
+   "assignee_id": 3,
+   "assigned_by": 5,
+   "assigned_at": "2026-11-12T10:00:00.000Z",
+   "due_date": "2026-11-27"
+  },
+  {
+   "assignment_id": 2004,
+   "ticket_id": 1007,
+   "assignee_id": 4,
+   "assigned_by": 5,
+   "assigned_at": "2026-11-15T10:00:00.000Z",
+   "due_date": "2026-11-30"
+  },
+  {
+   "assignment_id": 2005,
+   "ticket_id": 1008,
+   "assignee_id": 4,
+   "assigned_by": 5,
+   "assigned_at": "2026-11-16T10:00:00.000Z",
+   "due_date": "2026-11-26"
+  },
+  {
+   "assignment_id": 2006,
+   "ticket_id": 1009,
+   "assignee_id": 8,
+   "assigned_by": 5,
+   "assigned_at": "2026-11-08T10:00:00.000Z",
+   "due_date": "2026-11-13"
+  },
+  {
+   "assignment_id": 2007,
+   "ticket_id": 1011,
+   "assignee_id": 3,
+   "assigned_by": 5,
+   "assigned_at": "2026-10-27T10:00:00.000Z",
+   "due_date": "2026-11-28"
+  },
+  {
+   "assignment_id": 2008,
+   "ticket_id": 1012,
+   "assignee_id": 1,
+   "assigned_by": 5,
+   "assigned_at": "2026-11-14T10:00:00.000Z",
+   "due_date": "2026-11-21"
+  }
+ ],
+ "careLogs": [
+  {
+   "log_id": 6001,
+   "application_id": 4001,
+   "work_date": "2026-08-17",
+   "content": "澆水兩桶，清除樹穴落葉。",
+   "note": null,
+   "submitted_at": "2026-08-17T10:00:00.000Z",
+   "status": "approved",
+   "reviewed_by": 5,
+   "reviewed_at": "2026-08-18T10:00:00.000Z",
+   "points_earned": 10
+  },
+  {
+   "log_id": 6002,
+   "application_id": 4001,
+   "work_date": "2026-09-16",
+   "content": "澆水、除草，補充覆蓋物。",
+   "note": "土壤偏乾。",
+   "submitted_at": "2026-09-16T10:00:00.000Z",
+   "status": "approved",
+   "reviewed_by": 5,
+   "reviewed_at": "2026-09-17T10:00:00.000Z",
+   "points_earned": 10
+  },
+  {
+   "log_id": 6003,
+   "application_id": 4001,
+   "work_date": "2026-10-21",
+   "content": "澆水並清理周邊垃圾。",
+   "note": null,
+   "submitted_at": "2026-10-21T10:00:00.000Z",
+   "status": "approved",
+   "reviewed_by": 5,
+   "reviewed_at": "2026-10-22T10:00:00.000Z",
+   "points_earned": 10
+  },
+  {
+   "log_id": 6004,
+   "application_id": 4001,
+   "work_date": "2026-11-21",
+   "content": "澆水、鬆土，檢查樹幹無異狀。",
+   "note": null,
+   "submitted_at": "2026-11-21T10:00:00.000Z",
+   "status": "submitted",
+   "reviewed_by": null,
+   "reviewed_at": null,
+   "points_earned": 0
+  },
+  {
+   "log_id": 6005,
+   "application_id": 4002,
+   "work_date": "2026-09-06",
+   "content": "澆水與除草。",
+   "note": null,
+   "submitted_at": "2026-09-06T10:00:00.000Z",
+   "status": "approved",
+   "reviewed_by": 5,
+   "reviewed_at": "2026-09-07T10:00:00.000Z",
+   "points_earned": 10
+  },
+  {
+   "log_id": 6006,
+   "application_id": 4002,
+   "work_date": "2026-10-11",
+   "content": "澆水、清除纏繞在樹幹的塑膠繩。",
+   "note": null,
+   "submitted_at": "2026-10-11T10:00:00.000Z",
+   "status": "approved",
+   "reviewed_by": 5,
+   "reviewed_at": "2026-10-12T10:00:00.000Z",
+   "points_earned": 15
+  },
+  {
+   "log_id": 6007,
+   "application_id": 4002,
+   "work_date": "2026-11-17",
+   "content": "澆水。",
+   "note": "只拍了一張遠照。",
+   "submitted_at": "2026-11-17T10:00:00.000Z",
+   "status": "rejected",
+   "reviewed_by": 5,
+   "reviewed_at": "2026-11-18T10:00:00.000Z",
+   "points_earned": 0
+  },
+  {
+   "log_id": 6008,
+   "application_id": 4004,
+   "work_date": "2026-09-26",
+   "content": "澆水、除草、檢查支架。",
+   "note": null,
+   "submitted_at": "2026-09-26T10:00:00.000Z",
+   "status": "approved",
+   "reviewed_by": 5,
+   "reviewed_at": "2026-09-27T10:00:00.000Z",
+   "points_earned": 10
+  },
+  {
+   "log_id": 6009,
+   "application_id": 4004,
+   "work_date": "2026-10-31",
+   "content": "澆水並更換鬆脫的支架綁帶。",
+   "note": null,
+   "submitted_at": "2026-10-31T10:00:00.000Z",
+   "status": "approved",
+   "reviewed_by": 5,
+   "reviewed_at": "2026-11-01T10:00:00.000Z",
+   "points_earned": 15
+  },
+  {
+   "log_id": 6010,
+   "application_id": 4004,
+   "work_date": "2026-11-23",
+   "content": "澆水、清理落葉。",
+   "note": null,
+   "submitted_at": "2026-11-23T10:00:00.000Z",
+   "status": "submitted",
+   "reviewed_by": null,
+   "reviewed_at": null,
+   "points_earned": 0
+  },
+  {
+   "log_id": 6011,
+   "application_id": 4003,
+   "work_date": "2026-07-08",
+   "content": "澆水。",
+   "note": null,
+   "submitted_at": "2026-07-08T10:00:00.000Z",
+   "status": "approved",
+   "reviewed_by": 5,
+   "reviewed_at": "2026-07-09T10:00:00.000Z",
+   "points_earned": 10
+  }
+ ],
+ "logPhotos": [
+  {
+   "log_id": 6001,
+   "photo_url": "uploads/logs/6001.jpg"
+  },
+  {
+   "log_id": 6002,
+   "photo_url": "uploads/logs/6002.jpg"
+  },
+  {
+   "log_id": 6003,
+   "photo_url": "uploads/logs/6003.jpg"
+  },
+  {
+   "log_id": 6004,
+   "photo_url": "uploads/logs/6004-1.jpg"
+  },
+  {
+   "log_id": 6004,
+   "photo_url": "uploads/logs/6004-2.jpg"
+  },
+  {
+   "log_id": 6005,
+   "photo_url": "uploads/logs/6005.jpg"
+  },
+  {
+   "log_id": 6006,
+   "photo_url": "uploads/logs/6006.jpg"
+  },
+  {
+   "log_id": 6007,
+   "photo_url": "uploads/logs/6007.jpg"
+  },
+  {
+   "log_id": 6008,
+   "photo_url": "uploads/logs/6008.jpg"
+  },
+  {
+   "log_id": 6009,
+   "photo_url": "uploads/logs/6009.jpg"
+  },
+  {
+   "log_id": 6010,
+   "photo_url": "uploads/logs/6010.jpg"
+  }
+ ],
+ "maintResults": [
+  {
+   "result_id": 3001,
+   "assignment_id": 2001,
+   "work_date": "2026-11-01",
+   "content": "已鋸除斷裂枝條並清運，傷口塗布保護劑。",
+   "note": "現場以三角錐管制約一小時。",
+   "submitted_at": "2026-11-01T10:00:00.000Z",
+   "reviewed_at": "2026-11-02T10:00:00.000Z",
+   "status": "approved",
+   "reviewed_by": 5,
+   "review_comment": "照片清楚，確認完成。"
+  },
+  {
+   "result_id": 3002,
+   "assignment_id": 2002,
+   "work_date": "2026-11-09",
+   "content": "初步修剪淺層根系並回填土壤。",
+   "note": null,
+   "submitted_at": "2026-11-09T10:00:00.000Z",
+   "reviewed_at": "2026-11-10T10:00:00.000Z",
+   "status": "need_more",
+   "reviewed_by": 5,
+   "review_comment": "人行道磚塊尚未復原，請補做鋪面並重新拍照。"
+  },
+  {
+   "result_id": 3003,
+   "assignment_id": 2006,
+   "work_date": "2026-11-12",
+   "content": "確認樹木已枯死，移除地上部並保留樹樁待後續評估。",
+   "note": "建議列入補植名單。",
+   "submitted_at": "2026-11-12T10:00:00.000Z",
+   "reviewed_at": "2026-11-13T10:00:00.000Z",
+   "status": "approved",
+   "reviewed_by": 5,
+   "review_comment": "同意，已更新樹木狀態。"
+  },
+  {
+   "result_id": 3004,
+   "assignment_id": 2004,
+   "work_date": "2026-11-23",
+   "content": "完成季度修剪，疏枝約兩成，清運枝葉三袋。",
+   "note": null,
+   "submitted_at": "2026-11-23T10:00:00.000Z",
+   "reviewed_at": null,
+   "status": "pending",
+   "reviewed_by": null,
+   "review_comment": null
+  },
+  {
+   "result_id": 3005,
+   "assignment_id": 2008,
+   "work_date": "2026-11-19",
+   "content": "清除樹穴雜草與垃圾，補充覆蓋土。",
+   "note": "後續會每週巡視。",
+   "submitted_at": "2026-11-19T10:00:00.000Z",
+   "reviewed_at": "2026-11-20T10:00:00.000Z",
+   "status": "approved",
+   "reviewed_by": 5,
+   "review_comment": "處理確實。"
+  }
+ ],
+ "resultPhotos": [
+  {
+   "result_id": 3001,
+   "photo_url": "uploads/results/3001-after-1.jpg"
+  },
+  {
+   "result_id": 3001,
+   "photo_url": "uploads/results/3001-after-2.jpg"
+  },
+  {
+   "result_id": 3002,
+   "photo_url": "uploads/results/3002-after.jpg"
+  },
+  {
+   "result_id": 3003,
+   "photo_url": "uploads/results/3003-after.jpg"
+  },
+  {
+   "result_id": 3004,
+   "photo_url": "uploads/results/3004-after-1.jpg"
+  },
+  {
+   "result_id": 3005,
+   "photo_url": "uploads/results/3005-after.jpg"
+  }
+ ],
+ "species": [
+  {
+   "spc_common": "American linden",
+   "mature_height": 21,
+   "root_aggressiveness": "medium",
+   "near_wire_ok": false
+  },
+  {
+   "spc_common": "Callery pear",
+   "mature_height": 9,
+   "root_aggressiveness": "low",
+   "near_wire_ok": true
+  },
+  {
+   "spc_common": "Ginkgo",
+   "mature_height": 24,
+   "root_aggressiveness": "low",
+   "near_wire_ok": false
+  },
+  {
+   "spc_common": "Honeylocust",
+   "mature_height": 20,
+   "root_aggressiveness": "low",
+   "near_wire_ok": true
+  },
+  {
+   "spc_common": "Japanese zelkova",
+   "mature_height": 18,
+   "root_aggressiveness": "medium",
+   "near_wire_ok": false
+  },
+  {
+   "spc_common": "London planetree",
+   "mature_height": 30,
+   "root_aggressiveness": "high",
+   "near_wire_ok": false
+  },
+  {
+   "spc_common": "Northern red oak",
+   "mature_height": 27,
+   "root_aggressiveness": "high",
+   "near_wire_ok": false
+  },
+  {
+   "spc_common": "Pin oak",
+   "mature_height": 22,
+   "root_aggressiveness": "medium",
+   "near_wire_ok": false
+  },
+  {
+   "spc_common": "Red maple",
+   "mature_height": 15,
+   "root_aggressiveness": "medium",
+   "near_wire_ok": true
+  },
+  {
+   "spc_common": "Sophora",
+   "mature_height": 12,
+   "root_aggressiveness": "low",
+   "near_wire_ok": true
+  }
+ ],
+ "suspensions": [
+  {
+   "suspension_id": 5001,
+   "user_id": 6,
+   "reason": "連續三個月未提交維護日誌，且樹木因疏於照護出現病蟲害。",
+   "suspended_by": 5,
+   "suspended_at": "2026-11-10T10:00:00.000Z"
+  }
+ ],
+ "ticketPhotos": [
+  {
+   "ticket_id": 1001,
+   "photo_url": "uploads/tickets/1001-branch-1.jpg"
+  },
+  {
+   "ticket_id": 1001,
+   "photo_url": "uploads/tickets/1001-branch-2.jpg"
+  },
+  {
+   "ticket_id": 1002,
+   "photo_url": "uploads/tickets/1002-root.jpg"
+  },
+  {
+   "ticket_id": 1003,
+   "photo_url": "uploads/tickets/1003-wire.jpg"
+  },
+  {
+   "ticket_id": 1004,
+   "photo_url": "uploads/tickets/1004-pest-1.jpg"
+  },
+  {
+   "ticket_id": 1004,
+   "photo_url": "uploads/tickets/1004-pest-2.jpg"
+  },
+  {
+   "ticket_id": 1006,
+   "photo_url": "uploads/tickets/1006-lean.jpg"
+  },
+  {
+   "ticket_id": 1009,
+   "photo_url": "uploads/tickets/1009-dead.jpg"
+  }
+ ],
+ "tickets": [
+  {
+   "ticket_id": 1001,
+   "tree_id": 180683,
+   "ticket_type": "report",
+   "issue_type": "枝條斷裂",
+   "description": "颱風過後主幹西側有一根大枝條斷裂垂掛，位置就在人行道上方，擔心會砸到行人。",
+   "reporter_id": 1,
+   "created_at": "2026-10-28T10:00:00.000Z",
+   "accepted_by": 5,
+   "accepted_at": "2026-10-29T10:00:00.000Z",
+   "status": "accepted",
+   "resolved_at": "2026-11-05T10:00:00.000Z"
+  },
+  {
+   "ticket_id": 1002,
+   "tree_id": 197230,
+   "ticket_type": "report",
+   "issue_type": "根部隆起",
+   "description": "根部把人行道磚塊頂起約五公分，推嬰兒車經過會卡住。",
+   "reporter_id": 2,
+   "created_at": "2026-11-04T10:00:00.000Z",
+   "accepted_by": 5,
+   "accepted_at": "2026-11-05T10:00:00.000Z",
+   "status": "accepted",
+   "resolved_at": null
+  },
+  {
+   "ticket_id": 1003,
+   "tree_id": 190422,
+   "ticket_type": "report",
+   "issue_type": "枝條碰觸電線",
+   "description": "樹冠上方枝條已經碰到路燈與電線，夜間風大時會摩擦出聲。",
+   "reporter_id": null,
+   "created_at": "2026-11-11T10:00:00.000Z",
+   "accepted_by": 5,
+   "accepted_at": "2026-11-12T10:00:00.000Z",
+   "status": "accepted",
+   "resolved_at": null
+  },
+  {
+   "ticket_id": 1004,
+   "tree_id": 205538,
+   "ticket_type": "report",
+   "issue_type": "病蟲害",
+   "description": "樹葉大面積枯黃捲曲，樹皮上有不明蟲孔，疑似蟲害。",
+   "reporter_id": 2,
+   "created_at": "2026-11-19T10:00:00.000Z",
+   "accepted_by": null,
+   "accepted_at": null,
+   "status": "submitted",
+   "resolved_at": null
+  },
+  {
+   "ticket_id": 1005,
+   "tree_id": 192755,
+   "ticket_type": "report",
+   "issue_type": "樹穴環境髒亂",
+   "description": "樹穴長期堆放垃圾與菸蒂，希望安排清理。",
+   "reporter_id": 1,
+   "created_at": "2026-11-21T10:00:00.000Z",
+   "accepted_by": null,
+   "accepted_at": null,
+   "status": "submitted",
+   "resolved_at": null
+  },
+  {
+   "ticket_id": 1006,
+   "tree_id": 204337,
+   "ticket_type": "report",
+   "issue_type": "樹木傾倒",
+   "description": "整棵樹明顯往馬路方向傾斜，底部土壤出現裂縫。",
+   "reporter_id": null,
+   "created_at": "2026-11-22T10:00:00.000Z",
+   "accepted_by": null,
+   "accepted_at": null,
+   "status": "submitted",
+   "resolved_at": null
+  },
+  {
+   "ticket_id": 1007,
+   "tree_id": 196507,
+   "ticket_type": "scheduled",
+   "issue_type": "定期修剪",
+   "description": "季度例行修剪與樹穴整理。",
+   "reporter_id": null,
+   "created_at": "2026-11-15T10:00:00.000Z",
+   "accepted_by": 5,
+   "accepted_at": "2026-11-15T10:00:00.000Z",
+   "status": "accepted",
+   "resolved_at": null
+  },
+  {
+   "ticket_id": 1008,
+   "tree_id": 201118,
+   "ticket_type": "scheduled",
+   "issue_type": "定期修剪",
+   "description": "季度例行修剪，重點處理低垂枝條。",
+   "reporter_id": null,
+   "created_at": "2026-11-16T10:00:00.000Z",
+   "accepted_by": 5,
+   "accepted_at": "2026-11-16T10:00:00.000Z",
+   "status": "accepted",
+   "resolved_at": null
+  },
+  {
+   "ticket_id": 1009,
+   "tree_id": 206014,
+   "ticket_type": "report",
+   "issue_type": "樹木枯死",
+   "description": "整棵樹沒有任何新葉，樹皮剝落，應該已經枯死。",
+   "reporter_id": 7,
+   "created_at": "2026-11-07T10:00:00.000Z",
+   "accepted_by": 5,
+   "accepted_at": "2026-11-08T10:00:00.000Z",
+   "status": "accepted",
+   "resolved_at": "2026-11-14T10:00:00.000Z"
+  },
+  {
+   "ticket_id": 1010,
+   "tree_id": 194320,
+   "ticket_type": "report",
+   "issue_type": "其他",
+   "description": "樹上掛著好幾雙鞋子，希望可以移除。",
+   "reporter_id": 7,
+   "created_at": "2026-11-09T10:00:00.000Z",
+   "accepted_by": 5,
+   "accepted_at": "2026-11-10T10:00:00.000Z",
+   "status": "rejected",
+   "resolved_at": null
+  },
+  {
+   "ticket_id": 1011,
+   "tree_id": 209652,
+   "ticket_type": "report",
+   "issue_type": "樹木枯死",
+   "description": "只剩樹樁，希望評估是否移除或補植。",
+   "reporter_id": 6,
+   "created_at": "2026-10-26T10:00:00.000Z",
+   "accepted_by": 5,
+   "accepted_at": "2026-10-27T10:00:00.000Z",
+   "status": "accepted",
+   "resolved_at": null
+  },
+  {
+   "ticket_id": 1012,
+   "tree_id": 189565,
+   "ticket_type": "report",
+   "issue_type": "樹穴環境髒亂",
+   "description": "認養人長期未整理，樹穴雜草叢生。",
+   "reporter_id": 2,
+   "created_at": "2026-11-13T10:00:00.000Z",
+   "accepted_by": 5,
+   "accepted_at": "2026-11-14T10:00:00.000Z",
+   "status": "accepted",
+   "resolved_at": "2026-11-20T10:00:00.000Z"
+  }
+ ],
+ "trees": [
+  {
+   "tree_id": 180683,
+   "spc_common": "London planetree",
+   "zipcode": "10025",
+   "address": "108 WEST 104 STREET",
+   "latitude": 40.797,
+   "longitude": -73.964,
+   "status": "Alive",
+   "health": "Fair",
+   "root_stone": true,
+   "trunk_wire": false,
+   "brch_light": false,
+   "brch_shoe": false,
+   "adoption_open": true,
+   "is_active": true,
+   "removed_at": null
+  },
+  {
+   "tree_id": 200540,
+   "spc_common": "Honeylocust",
+   "zipcode": "10025",
+   "address": "147 WEST 105 STREET",
+   "latitude": 40.798,
+   "longitude": -73.965,
+   "status": "Alive",
+   "health": "Good",
+   "root_stone": false,
+   "trunk_wire": false,
+   "brch_light": false,
+   "brch_shoe": false,
+   "adoption_open": true,
+   "is_active": true,
+   "removed_at": null
+  },
+  {
+   "tree_id": 204026,
+   "spc_common": "Honeylocust",
+   "zipcode": "10025",
+   "address": "390 CENTRAL PARK WEST",
+   "latitude": 40.796,
+   "longitude": -73.962,
+   "status": "Alive",
+   "health": "Fair",
+   "root_stone": false,
+   "trunk_wire": false,
+   "brch_light": false,
+   "brch_shoe": false,
+   "adoption_open": true,
+   "is_active": true,
+   "removed_at": null
+  },
+  {
+   "tree_id": 204337,
+   "spc_common": "American linden",
+   "zipcode": "10025",
+   "address": "1015 AMSTERDAM AVENUE",
+   "latitude": 40.802,
+   "longitude": -73.963,
+   "status": "Alive",
+   "health": "Poor",
+   "root_stone": false,
+   "trunk_wire": true,
+   "brch_light": false,
+   "brch_shoe": false,
+   "adoption_open": false,
+   "is_active": true,
+   "removed_at": null
+  },
+  {
+   "tree_id": 189565,
+   "spc_common": "Ginkgo",
+   "zipcode": "10025",
+   "address": "66 WEST 106 STREET",
+   "latitude": 40.799,
+   "longitude": -73.961,
+   "status": "Alive",
+   "health": "Good",
+   "root_stone": false,
+   "trunk_wire": false,
+   "brch_light": false,
+   "brch_shoe": false,
+   "adoption_open": true,
+   "is_active": true,
+   "removed_at": null
+  },
+  {
+   "tree_id": 190422,
+   "spc_common": "Pin oak",
+   "zipcode": "10031",
+   "address": "501 WEST 143 STREET",
+   "latitude": 40.823,
+   "longitude": -73.95,
+   "status": "Alive",
+   "health": "Fair",
+   "root_stone": false,
+   "trunk_wire": false,
+   "brch_light": true,
+   "brch_shoe": false,
+   "adoption_open": true,
+   "is_active": true,
+   "removed_at": null
+  },
+  {
+   "tree_id": 190426,
+   "spc_common": "Japanese zelkova",
+   "zipcode": "10031",
+   "address": "3333 BROADWAY",
+   "latitude": 40.822,
+   "longitude": -73.952,
+   "status": "Alive",
+   "health": "Good",
+   "root_stone": false,
+   "trunk_wire": false,
+   "brch_light": false,
+   "brch_shoe": false,
+   "adoption_open": true,
+   "is_active": true,
+   "removed_at": null
+  },
+  {
+   "tree_id": 208649,
+   "spc_common": "Callery pear",
+   "zipcode": "10031",
+   "address": "620 WEST 141 STREET",
+   "latitude": 40.826,
+   "longitude": -73.949,
+   "status": "Alive",
+   "health": "Poor",
+   "root_stone": false,
+   "trunk_wire": false,
+   "brch_light": false,
+   "brch_shoe": false,
+   "adoption_open": true,
+   "is_active": true,
+   "removed_at": null
+  },
+  {
+   "tree_id": 209652,
+   "spc_common": "Red maple",
+   "zipcode": "10031",
+   "address": "285 CONVENT AVENUE",
+   "latitude": 40.82,
+   "longitude": -73.948,
+   "status": "Stump",
+   "health": null,
+   "root_stone": false,
+   "trunk_wire": false,
+   "brch_light": false,
+   "brch_shoe": false,
+   "adoption_open": false,
+   "is_active": true,
+   "removed_at": null
+  },
+  {
+   "tree_id": 192755,
+   "spc_common": "London planetree",
+   "zipcode": "11201",
+   "address": "100 CLINTON STREET",
+   "latitude": 40.692,
+   "longitude": -73.993,
+   "status": "Alive",
+   "health": "Good",
+   "root_stone": true,
+   "trunk_wire": false,
+   "brch_light": false,
+   "brch_shoe": false,
+   "adoption_open": true,
+   "is_active": true,
+   "removed_at": null
+  },
+  {
+   "tree_id": 192762,
+   "spc_common": "Sophora",
+   "zipcode": "11201",
+   "address": "55 PIERREPONT STREET",
+   "latitude": 40.695,
+   "longitude": -73.994,
+   "status": "Alive",
+   "health": "Fair",
+   "root_stone": false,
+   "trunk_wire": false,
+   "brch_light": false,
+   "brch_shoe": false,
+   "adoption_open": true,
+   "is_active": true,
+   "removed_at": null
+  },
+  {
+   "tree_id": 193781,
+   "spc_common": "Honeylocust",
+   "zipcode": "11201",
+   "address": "22 HENRY STREET",
+   "latitude": 40.699,
+   "longitude": -73.992,
+   "status": "Alive",
+   "health": "Good",
+   "root_stone": false,
+   "trunk_wire": false,
+   "brch_light": false,
+   "brch_shoe": false,
+   "adoption_open": true,
+   "is_active": true,
+   "removed_at": null
+  },
+  {
+   "tree_id": 194320,
+   "spc_common": "Northern red oak",
+   "zipcode": "11201",
+   "address": "370 JAY STREET",
+   "latitude": 40.692,
+   "longitude": -73.987,
+   "status": "Alive",
+   "health": "Fair",
+   "root_stone": false,
+   "trunk_wire": false,
+   "brch_light": false,
+   "brch_shoe": true,
+   "adoption_open": true,
+   "is_active": true,
+   "removed_at": null
+  },
+  {
+   "tree_id": 196124,
+   "spc_common": "Callery pear",
+   "zipcode": "11215",
+   "address": "483 7 AVENUE",
+   "latitude": 40.665,
+   "longitude": -73.983,
+   "status": "Alive",
+   "health": "Good",
+   "root_stone": false,
+   "trunk_wire": false,
+   "brch_light": false,
+   "brch_shoe": false,
+   "adoption_open": true,
+   "is_active": true,
+   "removed_at": null
+  },
+  {
+   "tree_id": 196507,
+   "spc_common": "Japanese zelkova",
+   "zipcode": "11215",
+   "address": "250 PROSPECT PARK WEST",
+   "latitude": 40.66,
+   "longitude": -73.98,
+   "status": "Alive",
+   "health": "Fair",
+   "root_stone": false,
+   "trunk_wire": false,
+   "brch_light": false,
+   "brch_shoe": false,
+   "adoption_open": true,
+   "is_active": true,
+   "removed_at": null
+  },
+  {
+   "tree_id": 197230,
+   "spc_common": "Red maple",
+   "zipcode": "11215",
+   "address": "121 8 STREET",
+   "latitude": 40.671,
+   "longitude": -73.986,
+   "status": "Alive",
+   "health": "Poor",
+   "root_stone": true,
+   "trunk_wire": true,
+   "brch_light": false,
+   "brch_shoe": false,
+   "adoption_open": true,
+   "is_active": true,
+   "removed_at": null
+  },
+  {
+   "tree_id": 198043,
+   "spc_common": "Ginkgo",
+   "zipcode": "11215",
+   "address": "600 UNION STREET",
+   "latitude": 40.677,
+   "longitude": -73.985,
+   "status": "Alive",
+   "health": "Good",
+   "root_stone": false,
+   "trunk_wire": false,
+   "brch_light": false,
+   "brch_shoe": false,
+   "adoption_open": true,
+   "is_active": true,
+   "removed_at": null
+  },
+  {
+   "tree_id": 201118,
+   "spc_common": "London planetree",
+   "zipcode": "11372",
+   "address": "3404 82 STREET",
+   "latitude": 40.751,
+   "longitude": -73.885,
+   "status": "Alive",
+   "health": "Fair",
+   "root_stone": false,
+   "trunk_wire": false,
+   "brch_light": false,
+   "brch_shoe": false,
+   "adoption_open": true,
+   "is_active": true,
+   "removed_at": null
+  },
+  {
+   "tree_id": 201250,
+   "spc_common": "Pin oak",
+   "zipcode": "11372",
+   "address": "7701 37 AVENUE",
+   "latitude": 40.749,
+   "longitude": -73.891,
+   "status": "Alive",
+   "health": "Good",
+   "root_stone": false,
+   "trunk_wire": false,
+   "brch_light": false,
+   "brch_shoe": false,
+   "adoption_open": true,
+   "is_active": true,
+   "removed_at": null
+  },
+  {
+   "tree_id": 202876,
+   "spc_common": "Honeylocust",
+   "zipcode": "11372",
+   "address": "9023 ROOSEVELT AVENUE",
+   "latitude": 40.748,
+   "longitude": -73.878,
+   "status": "Alive",
+   "health": "Good",
+   "root_stone": false,
+   "trunk_wire": false,
+   "brch_light": false,
+   "brch_shoe": false,
+   "adoption_open": false,
+   "is_active": true,
+   "removed_at": null
+  },
+  {
+   "tree_id": 205521,
+   "spc_common": "American linden",
+   "zipcode": "10457",
+   "address": "1890 GRAND CONCOURSE",
+   "latitude": 40.848,
+   "longitude": -73.904,
+   "status": "Alive",
+   "health": "Fair",
+   "root_stone": false,
+   "trunk_wire": false,
+   "brch_light": false,
+   "brch_shoe": false,
+   "adoption_open": true,
+   "is_active": true,
+   "removed_at": null
+  },
+  {
+   "tree_id": 205538,
+   "spc_common": "Callery pear",
+   "zipcode": "10457",
+   "address": "2155 WEBSTER AVENUE",
+   "latitude": 40.852,
+   "longitude": -73.898,
+   "status": "Alive",
+   "health": "Poor",
+   "root_stone": false,
+   "trunk_wire": false,
+   "brch_light": true,
+   "brch_shoe": false,
+   "adoption_open": true,
+   "is_active": true,
+   "removed_at": null
+  },
+  {
+   "tree_id": 206014,
+   "spc_common": "Sophora",
+   "zipcode": "10457",
+   "address": "500 EAST 176 STREET",
+   "latitude": 40.846,
+   "longitude": -73.901,
+   "status": "Dead",
+   "health": "Poor",
+   "root_stone": false,
+   "trunk_wire": false,
+   "brch_light": false,
+   "brch_shoe": false,
+   "adoption_open": false,
+   "is_active": true,
+   "removed_at": null
+  },
+  {
+   "tree_id": 188991,
+   "spc_common": "Pin oak",
+   "zipcode": "10025",
+   "address": "230 WEST 107 STREET",
+   "latitude": 40.801,
+   "longitude": -73.967,
+   "status": "Stump",
+   "health": "Good",
+   "root_stone": false,
+   "trunk_wire": false,
+   "brch_light": false,
+   "brch_shoe": false,
+   "adoption_open": false,
+   "is_active": false,
+   "removed_at": "2026-09-26T10:00:00.000Z"
+  },
+  {
+   "tree_id": 210441,
+   "spc_common": "Sophora",
+   "zipcode": "10031",
+   "address": "500 WEST 143 STREET",
+   "latitude": 40.8232,
+   "longitude": -73.9502,
+   "status": "Alive",
+   "health": "Good",
+   "root_stone": false,
+   "trunk_wire": false,
+   "brch_light": false,
+   "brch_shoe": false,
+   "adoption_open": true,
+   "is_active": true,
+   "removed_at": null
+  }
+ ],
+ "users": [
+  {
+   "user_id": 1,
+   "name": "王小明",
+   "email": "ming@example.com",
+   "password": "demo1234",
+   "last_login": "2026-11-25T09:00:00.000Z",
+   "role": "general",
+   "account_status": "active"
+  },
+  {
+   "user_id": 2,
+   "name": "陳怡君",
+   "email": "yijun@example.com",
+   "password": "demo1234",
+   "last_login": "2026-11-23T20:00:00.000Z",
+   "role": "general",
+   "account_status": "active"
+  },
+  {
+   "user_id": 3,
+   "name": "林志豪",
+   "email": "zhihao@example.com",
+   "password": "demo1234",
+   "last_login": "2026-11-25T08:00:00.000Z",
+   "role": "worker",
+   "account_status": "active"
+  },
+  {
+   "user_id": 4,
+   "name": "黃美玲",
+   "email": "meiling@example.com",
+   "password": "demo1234",
+   "last_login": "2026-11-24T08:00:00.000Z",
+   "role": "worker",
+   "account_status": "active"
+  },
+  {
+   "user_id": 5,
+   "name": "吳承翰",
+   "email": "admin@example.com",
+   "password": "demo1234",
+   "last_login": "2026-11-25T08:00:00.000Z",
+   "role": "admin",
+   "account_status": "active"
+  },
+  {
+   "user_id": 6,
+   "name": "李大華",
+   "email": "dahua@example.com",
+   "password": "demo1234",
+   "last_login": "2026-11-16T21:00:00.000Z",
+   "role": "general",
+   "account_status": "active"
+  },
+  {
+   "user_id": 7,
+   "name": "周品妤",
+   "email": "pinyu@example.com",
+   "password": "demo1234",
+   "last_login": "2026-11-20T13:00:00.000Z",
+   "role": "general",
+   "account_status": "active"
+  },
+  {
+   "user_id": 8,
+   "name": "鄭宇翔",
+   "email": "yuxiang@example.com",
+   "password": "demo1234",
+   "last_login": null,
+   "role": "worker",
+   "account_status": "active"
+  }
+ ],
+ "violations": [
+  {
+   "violation_id": 7001,
+   "application_id": 4003,
+   "ticket_id": null,
+   "reason": "連續兩期未提交維護日誌。",
+   "points_deducted": 10,
+   "recorded_by": 5,
+   "recorded_at": "2026-09-26T10:00:00.000Z"
+  },
+  {
+   "violation_id": 7002,
+   "application_id": 4003,
+   "ticket_id": null,
+   "reason": "第三期仍未提交維護日誌。",
+   "points_deducted": 15,
+   "recorded_by": 5,
+   "recorded_at": "2026-10-31T10:00:00.000Z"
+  },
+  {
+   "violation_id": 7003,
+   "application_id": 4009,
+   "ticket_id": null,
+   "reason": "長期未維護，樹穴雜草與垃圾堆積。",
+   "points_deducted": 10,
+   "recorded_by": 5,
+   "recorded_at": "2026-10-26T10:00:00.000Z"
+  },
+  {
+   "violation_id": 7004,
+   "application_id": 4002,
+   "ticket_id": 1012,
+   "reason": "因疏於維護導致樹穴髒亂，經民眾回報。",
+   "points_deducted": 5,
+   "recorded_by": 5,
+   "recorded_at": "2026-11-15T10:00:00.000Z"
+  }
+ ],
+ "wishes": [
+  {
+   "wish_id": 8001,
+   "requester_id": 1,
+   "wished_species": "Red maple",
+   "worker_id": 3,
+   "new_tree_id": null,
+   "address": "215 WEST 108 STREET",
+   "lat": 40.8015,
+   "lng": -73.9665,
+   "reviewed_by": 5,
+   "reviewed_at": "2026-11-13T10:00:00.000Z",
+   "status": "approved",
+   "created_at": "2026-11-11T10:00:00.000Z"
+  },
+  {
+   "wish_id": 8002,
+   "requester_id": 2,
+   "wished_species": "Ginkgo",
+   "worker_id": null,
+   "new_tree_id": null,
+   "address": "88 JORALEMON STREET",
+   "lat": 40.6925,
+   "lng": -73.9935,
+   "reviewed_by": null,
+   "reviewed_at": null,
+   "status": "submitted",
+   "created_at": "2026-11-20T10:00:00.000Z"
+  },
+  {
+   "wish_id": 8003,
+   "requester_id": 7,
+   "wished_species": "Honeylocust",
+   "worker_id": null,
+   "new_tree_id": null,
+   "address": "410 7 AVENUE",
+   "lat": 40.6662,
+   "lng": -73.9825,
+   "reviewed_by": null,
+   "reviewed_at": null,
+   "status": "submitted",
+   "created_at": "2026-11-23T10:00:00.000Z"
+  },
+  {
+   "wish_id": 8004,
+   "requester_id": 1,
+   "wished_species": "Sophora",
+   "worker_id": 3,
+   "new_tree_id": 210441,
+   "address": "500 WEST 143 STREET",
+   "lat": 40.8232,
+   "lng": -73.9502,
+   "reviewed_by": 5,
+   "reviewed_at": "2026-10-16T10:00:00.000Z",
+   "status": "planted",
+   "created_at": "2026-10-11T10:00:00.000Z"
+  },
+  {
+   "wish_id": 8005,
+   "requester_id": 6,
+   "wished_species": "London planetree",
+   "worker_id": null,
+   "new_tree_id": null,
+   "address": "1200 GRAND CONCOURSE",
+   "lat": 40.8371,
+   "lng": -73.9191,
+   "reviewed_by": 5,
+   "reviewed_at": "2026-11-05T10:00:00.000Z",
+   "status": "rejected",
+   "created_at": "2026-11-03T10:00:00.000Z"
+  }
+ ],
+ "workerAreas": [
+  {
+   "user_id": 3,
+   "zipcode": "10025"
+  },
+  {
+   "user_id": 3,
+   "zipcode": "10031"
+  },
+  {
+   "user_id": 4,
+   "zipcode": "11201"
+  },
+  {
+   "user_id": 4,
+   "zipcode": "11215"
+  },
+  {
+   "user_id": 4,
+   "zipcode": "11372"
+  },
+  {
+   "user_id": 8,
+   "zipcode": "10457"
+  }
+ ],
+ "workers": [
+  {
+   "user_id": 3,
+   "employment_type": "staff",
+   "area_source": "self",
+   "area_set_by": null,
+   "area_set_at": "2026-10-16T10:00:00.000Z"
+  },
+  {
+   "user_id": 4,
+   "employment_type": "contracted",
+   "area_source": "admin",
+   "area_set_by": 5,
+   "area_set_at": "2026-11-13T10:00:00.000Z"
+  },
+  {
+   "user_id": 8,
+   "employment_type": "staff",
+   "area_source": "self",
+   "area_set_by": null,
+   "area_set_at": null
+  }
+ ],
+ "zipcodes": [
+  {
+   "zipcode": "10025",
+   "borough": "Manhattan"
+  },
+  {
+   "zipcode": "10031",
+   "borough": "Manhattan"
+  },
+  {
+   "zipcode": "10457",
+   "borough": "Bronx"
+  },
+  {
+   "zipcode": "11201",
+   "borough": "Brooklyn"
+  },
+  {
+   "zipcode": "11215",
+   "borough": "Brooklyn"
+  },
+  {
+   "zipcode": "11372",
+   "borough": "Queens"
+  }
+ ]
+}

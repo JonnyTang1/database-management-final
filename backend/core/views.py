@@ -5,7 +5,7 @@ from django.db import connection
 from django.shortcuts import redirect
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.utils.decorators import method_decorator
-from django.views.decorators.csrf import ensure_csrf_cookie
+from django.views.decorators.csrf import csrf_protect, ensure_csrf_cookie
 from rest_framework import status
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
@@ -41,12 +41,14 @@ class CsrfView(APIView):
         return Response({"detail": "CSRF cookie set"})
 
 
-def _user_payload(user):
+def user_payload(user):
     return {
         "user_id": user.user_id,
         "name": user.name,
         "email": user.email,
         "role": user.role,
+        "account_status": user.account_status,
+        "last_login": user.last_login,
         "is_staff": user.is_staff,
     }
 
@@ -58,9 +60,11 @@ class MeView(APIView):
 
     def get(self, request):
         user = request.user
-        return Response({"user": _user_payload(user) if user.is_authenticated else None})
+        return Response({"user": user_payload(user) if user.is_authenticated else None})
 
 
+
+@method_decorator(csrf_protect, name="dispatch")
 class LoginView(APIView):
     """POST /api/auth/login/ {email, password}：以 Django session 登入；停用的帳號無法登入。"""
 
@@ -75,7 +79,7 @@ class LoginView(APIView):
         if user is None:
             return Response({"detail": "電子郵件或密碼錯誤"}, status=status.HTTP_400_BAD_REQUEST)
         login(request, user)
-        return Response({"user": _user_payload(user)})
+        return Response({"user": user_payload(user)})
 
 
 class LogoutView(APIView):

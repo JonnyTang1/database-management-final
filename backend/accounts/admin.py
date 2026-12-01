@@ -1,6 +1,8 @@
 from django import forms
 from django.contrib import admin
 from django.contrib.auth.forms import ReadOnlyPasswordHashField
+from django.core.exceptions import PermissionDenied
+from django.db import transaction
 
 from .models import User, Worker
 
@@ -34,6 +36,24 @@ class UserChangeForm(forms.ModelForm):
         model = User
         fields = ("email", "name", "role", "account_status", "password")
 
+    def clean_role(self):
+        role = self.cleaned_data["role"]
+        if self.instance.pk and role != User.Role.WORKER and Worker.objects.filter(pk=self.instance.pk).exists():
+            raise forms.ValidationError("此使用者仍有維護人員資料，無法變更為其他角色。")
+        return role
+
+
+class WorkerAdminForm(forms.ModelForm):
+    class Meta:
+        model = Worker
+        fields = "__all__"
+
+    def clean_user(self):
+        user = self.cleaned_data["user"]
+        if user.role != User.Role.WORKER:
+            raise forms.ValidationError("只能為維護人員角色建立資料。")
+        return user
+
 
 @admin.register(User)
 class UserAdmin(admin.ModelAdmin):
@@ -44,6 +64,25 @@ class UserAdmin(admin.ModelAdmin):
     search_fields = ("name", "email")
     ordering = ("user_id",)
     readonly_fields = ("last_login",)
+
+    def has_delete_permission(self, request, obj=None):
+        allowed = super().has_delete_permission(request, obj)
+        return allowed and (obj is None or not Worker.objects.filter(user_id=obj.pk).exists())
+
+    def delete_model(self, request, obj):
+        with transaction.atomic():
+            User.objects.select_for_update().get(pk=obj.pk)
+            if Worker.objects.filter(user_id=obj.pk).exists():
+                raise PermissionDenied
+            super().delete_model(request, obj)
+
+    def delete_queryset(self, request, queryset):
+        with transaction.atomic():
+            user_ids = list(queryset.order_by("pk").values_list("pk", flat=True))
+            list(User.objects.select_for_update().filter(pk__in=user_ids).order_by("pk"))
+            if Worker.objects.filter(user_id__in=user_ids).exists():
+                raise PermissionDenied
+            super().delete_queryset(request, User.objects.filter(pk__in=user_ids))
 
     def get_form(self, request, obj=None, **kwargs):
         if obj is None:
@@ -58,7 +97,15 @@ class UserAdmin(admin.ModelAdmin):
 
 @admin.register(Worker)
 class WorkerAdmin(admin.ModelAdmin):
+    form = WorkerAdminForm
     list_display = ("user", "employment_type", "area_source", "area_set_by", "area_set_at")
     list_filter = ("employment_type", "area_source")
     search_fields = ("user__name", "user__email")
     autocomplete_fields = ("user", "area_set_by")
+    readonly_fields = ("area_source", "area_set_by", "area_set_at")
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+    def get_readonly_fields(self, request, obj=None):
+        return self.readonly_fields + (("user",) if obj else ())

@@ -22,6 +22,7 @@ services:
     command: sh -c "npm ci && npm run dev"
     environment:
       VITE_BACKEND_URL: http://web:8000
+      VITE_USE_MOCK: ${VITE_USE_MOCK:-0}
     volumes:
       - ./frontend:/frontend
       - frontend_node_modules:/frontend/node_modules
