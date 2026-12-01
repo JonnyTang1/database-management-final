@@ -1,6 +1,7 @@
 import { Navigate, Route, Routes, useSearchParams } from "react-router-dom";
 
 import { RequireAuth } from "./auth";
+import CaseManageLayout from "./components/CaseManageLayout";
 import Layout from "./components/Layout";
 import Home from "./pages/Home";
 import LoginPage from "./pages/LoginPage";
@@ -108,51 +109,25 @@ export default function App() {
         <Route path="worker/planting" element={<Navigate to="/my/tasks" replace />} />
 
         {/* 管理員 */}
+        {/* 案件管理：左側分類側欄 + 各審核頁（網址不變） */}
         <Route
-          path="manage/tickets"
           element={
             <RequireAuth roles={["admin"]}>
-              <AdminTicketsPage />
+              <CaseManageLayout />
             </RequireAuth>
           }
-        />
-        <Route
-          path="manage/results"
-          element={
-            <RequireAuth roles={["admin"]}>
-              <AdminResultsPage />
-            </RequireAuth>
-          }
-        />
-        <Route
-          path="manage/adoptions"
-          element={
-            <RequireAuth roles={["admin"]}>
-              <AdminAdoptionsPage />
-            </RequireAuth>
-          }
-        />
-        <Route
-          path="manage/care-logs"
-          element={
-            <RequireAuth roles={["admin"]}>
-              <AdminCareLogsPage />
-            </RequireAuth>
-          }
-        />
+        >
+          <Route path="manage/tickets" element={<AdminTicketsPage />} />
+          <Route path="manage/results" element={<AdminResultsPage />} />
+          <Route path="manage/adoptions" element={<AdminAdoptionsPage />} />
+          <Route path="manage/care-logs" element={<AdminCareLogsPage />} />
+          <Route path="manage/wishes" element={<AdminWishesPage />} />
+        </Route>
         <Route
           path="manage/suspensions"
           element={
             <RequireAuth roles={["admin"]}>
               <AdminSuspensionsPage />
-            </RequireAuth>
-          }
-        />
-        <Route
-          path="manage/wishes"
-          element={
-            <RequireAuth roles={["admin"]}>
-              <AdminWishesPage />
             </RequireAuth>
           }
         />

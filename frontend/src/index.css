@@ -1884,3 +1884,143 @@ button.link:hover {
   cursor: pointer;
   line-height: 1;
 }
+
+/* ---------------------------------------------------------------- 案件管理側欄 */
+
+/* 有側欄時放寬主內容，讓右側審核頁維持原本的寬度 */
+.app-main:has(.case-layout) {
+  max-width: 1420px;
+}
+
+.case-layout {
+  display: grid;
+  grid-template-columns: 220px minmax(0, 1fr);
+  gap: 24px;
+  align-items: start;
+}
+
+.case-sidebar {
+  position: sticky;
+  top: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  background: var(--surface);
+}
+
+.case-sidebar-title {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 4px 6px 8px;
+  border-bottom: 1px solid var(--border);
+  font-weight: 600;
+}
+
+.case-sidebar nav {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.case-nav-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: var(--r-sm);
+  color: var(--text);
+  text-decoration: none;
+}
+
+.case-nav-item:hover {
+  background: var(--bg-sunken);
+}
+
+.case-nav-item.active {
+  background: var(--accent-soft);
+  color: var(--accent-text);
+}
+
+.case-nav-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.case-nav-text b {
+  font-size: 0.92rem;
+  font-weight: 600;
+}
+
+.case-nav-text span {
+  color: var(--muted);
+  font-size: 0.75rem;
+}
+
+.case-nav-badges {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 3px;
+  flex: none;
+}
+
+.case-badge {
+  min-width: 22px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--on-accent);
+  font-size: 0.75rem;
+  font-weight: 600;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.case-badge.error {
+  background: var(--error);
+}
+
+.case-content {
+  min-width: 0;
+}
+
+/* 窄螢幕：側欄改為頂端可橫向捲動的分類列 */
+@media (max-width: 900px) {
+  .case-layout {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+
+  .case-sidebar {
+    position: static;
+    padding: 6px;
+  }
+
+  .case-sidebar-title {
+    display: none;
+  }
+
+  .case-sidebar nav {
+    flex-direction: row;
+    overflow-x: auto;
+  }
+
+  .case-nav-item {
+    flex: none;
+  }
+
+  .case-nav-text span {
+    display: none;
+  }
+
+  .case-nav-badges {
+    flex-direction: row;
+  }
+}

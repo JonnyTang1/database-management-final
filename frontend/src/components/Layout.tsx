@@ -36,12 +36,9 @@ const MENUS: { label: string; roles: Role[]; prefix: string; items: NavItem[] }[
     roles: ["admin"],
     prefix: "/manage",
     items: [
-      { label: "案件審核與分派", to: "/manage/tickets" },
-      { label: "維護結果檢查", to: "/manage/results" },
-      { label: "認養申請審核", to: "/manage/adoptions" },
-      { label: "維護日誌與積分", to: "/manage/care-logs" },
+      // 問題案件、維護結果、認養申請、維護日誌、種樹許願集中在「案件管理」，以左側側欄切換
+      { label: "案件管理", to: "/manage/tickets" },
       { label: "停權管理", to: "/manage/suspensions" },
-      { label: "種樹許願審核", to: "/manage/wishes" },
       { label: "維護人員範圍", to: "/manage/workers" },
       { label: "使用者管理", to: "/manage/users" },
       { label: "路樹管理", to: "/manage/trees" },
