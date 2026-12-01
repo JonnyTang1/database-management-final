@@ -44,8 +44,8 @@ export default function MyTicketsPage() {
         title="我的案件"
         description="這裡只會顯示具名提出的回報。匿名回報不會記錄回報人，因此無法查詢進度。"
         actions={
-          <Link className="btn primary" to="/report">
-            回報新問題
+          <Link className="btn primary" to="/trees">
+            到路樹查詢回報問題
           </Link>
         }
       />
@@ -72,10 +72,10 @@ export default function MyTicketsPage() {
         empty={
           <EmptyState
             title="還沒有具名提出的案件"
-            hint="發現路樹有問題時，可以到「我要回報」提出。"
+            hint="發現路樹有問題時，在「路樹查詢」的地圖上點選該路樹即可回報。"
             action={
-              <Link className="btn primary" to="/report">
-                回報問題
+              <Link className="btn primary" to="/trees">
+                到路樹查詢回報問題
               </Link>
             }
           />

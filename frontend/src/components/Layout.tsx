@@ -18,7 +18,6 @@ interface NavItem {
 const MAIN_ITEMS: (NavItem & { roles?: Role[] })[] = [
   { label: "首頁", to: "/", end: true },
   { label: "路樹查詢", to: "/trees" },
-  { label: "我要回報", to: "/report" },
   { label: "我的案件", to: "/my/tickets", roles: ["general", "worker", "admin"] },
   { label: "我的認養", to: "/my/adoptions", roles: ["general", "worker", "admin"] },
   { label: "待辦工作", to: "/my/tasks", roles: ["general", "worker", "admin"] },

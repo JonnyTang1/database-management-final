@@ -35,7 +35,7 @@ function Welcome() {
       <Section title="這個系統可以做什麼">
         <div className="quick-grid">
           <QuickCard icon="🔍" to="/trees" title="查詢路樹" desc="依地區、樹種與健康狀態查詢每棵路樹的基本資料與案件紀錄" />
-          <QuickCard icon="📣" to="/report" title="回報問題" desc="枝條斷裂、病蟲害、根部隆起等問題，可具名或匿名提出" />
+          <QuickCard icon="📣" to="/trees" title="回報問題" desc="在路樹查詢點選有問題的路樹即可回報，可具名或匿名提出" />
           <QuickCard icon="🌱" to="/login" title="申請認養" desc="認養住家附近的路樹，定期提交維護日誌累積積分" />
           <QuickCard icon="✨" to="/login" title="種樹許願" desc="針對希望增設路樹的地點提出種植申請" />
         </div>
@@ -44,7 +44,7 @@ function Welcome() {
   );
 }
 
-/** 登入後依角色顯示待辦統計與快捷入口。 */
+/** 登入後依角色顯示待辦統計。 */
 function Dashboard() {
   const { user } = useAuth();
   const state = useAsync(() => getDashboard(), []);
@@ -106,15 +106,6 @@ function Dashboard() {
                 </MetricGrid>
               </Section>
             )}
-
-            <Section title="常用功能">
-              <div className="quick-grid">
-                <QuickCard icon="📣" to="/report" title="回報路樹問題" desc="選擇路樹、填寫問題類型並上傳照片" />
-                <QuickCard icon="🔍" to="/trees" title="查詢路樹" desc="依地區、樹種、健康狀態搜尋" />
-                <QuickCard icon="🌱" to="/my/adoptions" title="認養與維護日誌" desc="提交日誌、查看積分與違規紀錄" />
-                <QuickCard icon="✨" to="/wishes" title="種樹許願" desc="提出希望增設路樹的地點" />
-              </div>
-            </Section>
           </>
         )}
       </AsyncBlock>

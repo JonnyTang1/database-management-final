@@ -8,7 +8,6 @@ import {
   ErrorNote,
   InfoNote,
   Modal,
-  Panel,
   PageHeader,
   Pill,
   Section,
@@ -114,28 +113,61 @@ export default function AdminWorkersPage() {
         </AsyncBlock>
       </Section>
 
-      <Section title="各郵遞區號的人力配置">
+      <Section
+        title="各郵遞區號的人力配置"
+        description={
+          zipcodes.data && workers.data
+            ? `共 ${zipcodes.data.length} 個郵遞區號，其中 ${
+                zipcodes.data.filter((z) => !workers.data!.some((w) => w.zipcodes.includes(z.zipcode))).length
+              } 個目前無人負責。`
+            : undefined
+        }
+      >
         <AsyncBlock state={zipcodes}>
           {(list) => (
-            <div className="grid-2">
-              {list.map((z) => {
-                const covering = (workers.data ?? []).filter((w) => w.zipcodes.includes(z.zipcode));
-                return (
-                  <Panel key={z.zipcode}>
-                    <div className="inline" style={{ justifyContent: "space-between" }}>
-                      <strong>
-                        {z.zipcode} <span className="muted small">{z.borough}</span>
-                      </strong>
-                      {covering.length === 0 ? <Pill tone="error">無人力</Pill> : <Pill tone="ok">{covering.length} 人</Pill>}
-                    </div>
-                    <p className="muted small" style={{ marginTop: 6 }}>
-                      {z.tree_count} 棵路樹 ·{" "}
-                      {covering.length ? covering.map((w) => w.name).join("、") : "目前沒有維護人員負責這個區域"}
-                    </p>
-                  </Panel>
-                );
-              })}
-            </div>
+            <TableWrap>
+              <table className="table">
+                <thead>
+                  <tr>
+                    <th>郵遞區號</th>
+                    <th>行政區</th>
+                    <th className="num">路樹數</th>
+                    <th className="num">負責人數</th>
+                    <th className="wrap">負責的維護人員</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {list.map((z) => {
+                    const covering = (workers.data ?? []).filter((w) => w.zipcodes.includes(z.zipcode));
+                    return (
+                      <tr key={z.zipcode}>
+                        <td>
+                          <strong>{z.zipcode}</strong>
+                        </td>
+                        <td>{z.borough}</td>
+                        <td className="num">{z.tree_count}</td>
+                        <td className="num">
+                          {covering.length === 0 ? <Pill tone="error">無人力</Pill> : <Pill tone="ok">{covering.length} 人</Pill>}
+                        </td>
+                        <td className="wrap small">
+                          {covering.length ? (
+                            covering.map((w, i) => (
+                              <span key={w.user_id}>
+                                {i > 0 && "、"}
+                                {w.name}
+                                {w.area_source === "admin" && <span className="muted">（指定）</span>}
+                              </span>
+                            ))
+                          ) : (
+                            <span className="muted">目前沒有維護人員負責這個區域</span>
+                          )}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </TableWrap>
           )}
         </AsyncBlock>
       </Section>

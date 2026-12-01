@@ -1,4 +1,4 @@
-import { Navigate, Route, Routes } from "react-router-dom";
+import { Navigate, Route, Routes, useSearchParams } from "react-router-dom";
 
 import { RequireAuth } from "./auth";
 import Layout from "./components/Layout";
@@ -20,7 +20,6 @@ import AdminWishesPage from "./pages/admin/AdminWishesPage";
 import AdminWorkersPage from "./pages/admin/AdminWorkersPage";
 import MyTasksPage from "./pages/tasks/MyTasksPage";
 import MyTicketsPage from "./pages/tickets/MyTicketsPage";
-import ReportPage from "./pages/tickets/ReportPage";
 import TreeDetailPage from "./pages/trees/TreeDetailPage";
 import TreeListPage from "./pages/trees/TreeListPage";
 import WishesPage from "./pages/wishes/WishesPage";
@@ -32,6 +31,13 @@ import WorkerAreaPage from "./pages/worker/WorkerAreaPage";
  * 需要登入的頁面以 <RequireAuth> 包起來；限定角色的再加上 roles，
  * 權限不足時會顯示說明而不是直接導回首頁。
  */
+/** /report?tree=<id> → /trees/<id>；/report → /trees */
+function ReportRedirect() {
+  const [params] = useSearchParams();
+  const treeId = Number(params.get("tree"));
+  return <Navigate to={treeId ? `/trees/${treeId}` : "/trees"} replace />;
+}
+
 export default function App() {
   return (
     <Routes>
@@ -46,8 +52,8 @@ export default function App() {
         <Route path="trees/:treeId" element={<TreeDetailPage />} />
 
         {/* 一般使用者（維護人員與管理員同樣可用） */}
-        {/* 未登入也能回報（一律匿名） */}
-        <Route path="report" element={<ReportPage />} />
+        {/* 問題回報改在路樹查詢 / 路樹詳情以對話框提出，舊網址導向路樹查詢或對應的路樹 */}
+        <Route path="report" element={<ReportRedirect />} />
         <Route
           path="my/tickets"
           element={

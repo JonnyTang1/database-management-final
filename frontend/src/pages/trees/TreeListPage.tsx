@@ -12,6 +12,7 @@ import {
   type TreeStatus,
 } from "../../api/types";
 import { useAuth } from "../../auth";
+import ReportTicketModal from "../../components/ReportTicketModal";
 import MapSearch from "../../components/map/MapSearch";
 import MapTreeCard from "../../components/map/MapTreeCard";
 import TreeMap, { type FocusTarget, type MarkerStyle } from "../../components/map/TreeMap";
@@ -78,7 +79,7 @@ export default function TreeListPage() {
     <>
       <PageHeader
         title="路樹查詢"
-        description="查詢每棵路樹的基本資料、健康狀態與認養情形。可在地圖上點選路樹直接申請認養，或點選編號查看案件紀錄。"
+        description="查詢每棵路樹的基本資料、健康狀態與認養情形。在地圖上點選路樹即可申請認養或回報問題，或點選編號查看案件紀錄。"
       />
 
       <Toolbar>
@@ -262,6 +263,7 @@ function TreeMapView({ filters }: { filters: Omit<TreeQuery, "page" | "page_size
   const [selected, setSelected] = useState<MapTree | null>(null);
   const [focus, setFocus] = useState<FocusTarget | null>(null);
   const [applied, setApplied] = useState<Set<number>>(new Set());
+  const [reporting, setReporting] = useState<MapTree | null>(null);
   const apply = useAction();
 
   // 地圖重新載入後用最新資料顯示所選路樹（例如認養狀態改變）
@@ -315,9 +317,11 @@ function TreeMapView({ filters }: { filters: Omit<TreeQuery, "page" | "page_size
                       {apply.busy ? "送出中…" : "申請認養"}
                     </button>
                   ))}
-                <Link className="btn" to={`/report?tree=${current.tree_id}`}>
-                  回報問題
-                </Link>
+                {current.is_active && (
+                  <button className="btn" onClick={() => setReporting(current)}>
+                    回報問題
+                  </button>
+                )}
                 <Link className="btn" to={`/trees/${current.tree_id}`}>
                   詳細資料
                 </Link>
@@ -327,9 +331,17 @@ function TreeMapView({ filters }: { filters: Omit<TreeQuery, "page" | "page_size
             </MapTreeCard>
           </div>
         ) : (
-          <EmptyState title="尚未選擇路樹" hint="在地圖上點選路樹標記，或搜尋路樹編號、地址、地點。" />
+          <EmptyState title="尚未選擇路樹" hint="在地圖上點選路樹標記，或搜尋路樹編號、地址、地點，即可申請認養或回報問題。" />
         )}
       </div>
+      {reporting && (
+        <ReportTicketModal
+          tree={reporting}
+          onClose={() => setReporting(null)}
+          // 更新地圖上的待處理案件數
+          onDone={() => map.reload()}
+        />
+      )}
     </div>
   );
 }

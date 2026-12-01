@@ -31,6 +31,7 @@ import {
 import { formatCoord, formatDate, formatDateTime } from "../../lib/format";
 import { useAction, useAsync } from "../../lib/hooks";
 import CancelTicketModal, { CancelRecord } from "../../components/CancelTicketModal";
+import ReportTicketModal from "../../components/ReportTicketModal";
 
 export default function TreeDetailPage() {
   const { treeId } = useParams();
@@ -38,6 +39,7 @@ export default function TreeDetailPage() {
   const { user } = useAuth();
   const state = useAsync(() => getTree(id), [id]);
   const apply = useAction();
+  const [reporting, setReporting] = useState(false);
 
   return (
     <AsyncBlock state={state}>
@@ -56,9 +58,9 @@ export default function TreeDetailPage() {
                   回到列表
                 </Link>
                 {tree.is_active && (
-                  <Link className="btn" to={`/report?tree=${tree.tree_id}`}>
+                  <button className="btn" onClick={() => setReporting(true)}>
                     回報問題
-                  </Link>
+                  </button>
                 )}
                 {user?.role === "general" && tree.is_active && tree.adoption_open && !tree.is_adopted && tree.status === "Alive" && (
                   <button
@@ -178,6 +180,17 @@ export default function TreeDetailPage() {
               </Panel>
             </div>
           </div>
+
+          {reporting && (
+            <ReportTicketModal
+              tree={tree}
+              // 關閉後才重新載入，避免載入中把對話框（成功訊息）一起卸載
+              onClose={() => {
+                setReporting(false);
+                state.reload();
+              }}
+            />
+          )}
         </>
       )}
     </AsyncBlock>
