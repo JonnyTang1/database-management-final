@@ -22,7 +22,7 @@ Client ──► nginx :80 ─┼─ /api/ /admin/ → web (Django + DRF + Gunic
 
 | 服務 | 說明 |
 |---|---|
-| `db` | `postgres:17-alpine`，只綁定 127.0.0.1 |
+| `db` | `postgres:17-alpine`，綁定位址由 `POSTGRES_BIND_ADDRESS` 控制（預設範例 `0.0.0.0` 對外開放，見下方「遠端連線資料庫」） |
 | `web` | Django API + 管理後台；啟動時自動 migrate / collectstatic / 建立管理員 |
 | `nginx` | 建置 React SPA 並反向代理 Django |
 
@@ -89,6 +89,23 @@ docker compose exec web python manage.py test
 ```bash
 cd backend && pip install -r requirements.txt && DJANGO_USE_SQLITE=1 DJANGO_DEBUG=1 python manage.py test
 ```
+
+## 遠端連線資料庫
+
+`.env` 中 `POSTGRES_BIND_ADDRESS=0.0.0.0` 時，PostgreSQL 會對外開放在 `POSTGRES_EXPOSE_PORT`（預設 5432）：
+
+```bash
+psql "postgresql://<POSTGRES_USER>:<POSTGRES_PASSWORD>@<伺服器 IP>:5432/<POSTGRES_DB>"
+```
+
+DBeaver / pgAdmin / DataGrip 填入相同的主機、port、資料庫、帳號、密碼即可。
+
+安全注意事項：
+
+- `POSTGRES_PASSWORD` 一定要改成強密碼（對外開放的 5432 會持續被掃描、暴力破解）。
+- 在雲端供應商的防火牆（DigitalOcean Cloud Firewall、GCP VPC firewall、Azure NSG 等）只允許自己的 IP 連 5432。**Docker 映射的 port 會繞過主機的 ufw**，只設 ufw 沒有用。
+- 不需要遠端連線時，改回 `POSTGRES_BIND_ADDRESS=127.0.0.1` 並執行 `docker compose up -d db`；此時仍可用 SSH tunnel 連線：`ssh -L 5432:127.0.0.1:5432 user@<伺服器 IP>`，再連 `localhost:5432`。
+- 修改 `POSTGRES_PASSWORD` 不會影響已初始化的資料庫，需進容器執行 `ALTER USER ... PASSWORD '...'`。
 
 ## API
 

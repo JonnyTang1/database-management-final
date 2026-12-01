@@ -9,9 +9,9 @@ services:
       TZ: ${TZ:-Asia/Taipei}
     volumes:
       - postgres_data:/var/lib/postgresql/data
-    # 只綁定本機，避免資料庫對外開放
+    # 綁定位址由 POSTGRES_BIND_ADDRESS 控制：127.0.0.1 = 僅本機，0.0.0.0 = 對外開放（允許遠端連線）
     ports:
-      - "127.0.0.1:${POSTGRES_EXPOSE_PORT:-5432}:5432"
+      - "${POSTGRES_BIND_ADDRESS:-127.0.0.1}:${POSTGRES_EXPOSE_PORT:-5432}:5432"
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
       interval: 5s
