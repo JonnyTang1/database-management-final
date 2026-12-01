@@ -36,11 +36,12 @@ import {
   Toolbar,
 } from "../../components/ui";
 import { datePlus, dueText, formatDate, formatDateTime } from "../../lib/format";
-import { useAction, useAsync, useDebounced } from "../../lib/hooks";
+import { useAction, useAsync, useDebounced, useTabCounts } from "../../lib/hooks";
 
 const PAGE_SIZE = 12;
 
 type Stage = "pending" | "unassigned" | "in_progress" | "resolved" | "cancelled" | "";
+const STAGES: readonly Stage[] = ["pending", "unassigned", "in_progress", "resolved", "cancelled", ""];
 
 /** 審核及分派案件、檢查處理結果、建立定期維護案件（企畫書 1.1.4-1、1.1.4-2、1.1.4-3）。 */
 export default function AdminTicketsPage() {
@@ -56,6 +57,14 @@ export default function AdminTicketsPage() {
   const state = useAsync(
     () => listTickets({ stage, search: debouncedSearch, page, page_size: PAGE_SIZE }),
     [stage, debouncedSearch, page],
+  );
+
+  // 各標籤的件數（套用目前的關鍵字），列表重新載入後一併更新
+  const counts = useTabCounts(
+    STAGES,
+    (s) => listTickets({ stage: s, search: debouncedSearch, page_size: 1 }),
+    state.data,
+    [debouncedSearch],
   );
 
   function setStageAndReset(value: Stage) {
@@ -80,12 +89,12 @@ export default function AdminTicketsPage() {
           value={stage}
           onChange={setStageAndReset}
           options={[
-            { value: "pending", label: "待受理" },
-            { value: "unassigned", label: "待分派" },
-            { value: "in_progress", label: "處理中" },
-            { value: "resolved", label: "已結案" },
-            { value: "cancelled", label: "已取消" },
-            { value: "", label: "全部" },
+            { value: "pending", label: "待受理", count: counts.pending },
+            { value: "unassigned", label: "待分派", count: counts.unassigned },
+            { value: "in_progress", label: "處理中", count: counts.in_progress },
+            { value: "resolved", label: "已結案", count: counts.resolved },
+            { value: "cancelled", label: "已取消", count: counts.cancelled },
+            { value: "", label: "全部", count: counts[""] },
           ]}
         />
         <Field label="關鍵字">

@@ -24,11 +24,12 @@ import {
   Toolbar,
 } from "../../components/ui";
 import { formatDate, formatDateTime } from "../../lib/format";
-import { useAction, useAsync } from "../../lib/hooks";
+import { useAction, useAsync, useTabCounts } from "../../lib/hooks";
 
 const PAGE_SIZE = 10;
 
 type Filter = WishStatus | "";
+const FILTERS: readonly Filter[] = ["submitted", "approved", "planted", "rejected", ""];
 
 /** 審核及分派種樹許願（企畫書 1.1.4-9）。 */
 export default function AdminWishesPage() {
@@ -38,6 +39,8 @@ export default function AdminWishesPage() {
   const action = useAction();
 
   const wishes = useAsync(() => listWishes({ status: filter, page, page_size: PAGE_SIZE }), [filter, page]);
+  // 各標籤的件數，列表重新載入後一併更新
+  const counts = useTabCounts(FILTERS, (f) => listWishes({ status: f, page_size: 1 }), wishes.data);
   const species = useAsync(() => listSpecies(), []);
 
   return (
@@ -55,11 +58,11 @@ export default function AdminWishesPage() {
             setPage(1);
           }}
           options={[
-            { value: "submitted", label: "待審核" },
-            { value: "approved", label: "待種植" },
-            { value: "planted", label: "已種植" },
-            { value: "rejected", label: "已駁回" },
-            { value: "", label: "全部" },
+            { value: "submitted", label: "待審核", count: counts.submitted },
+            { value: "approved", label: "待種植", count: counts.approved },
+            { value: "planted", label: "已種植", count: counts.planted },
+            { value: "rejected", label: "已駁回", count: counts.rejected },
+            { value: "", label: "全部", count: counts[""] },
           ]}
         />
       </Toolbar>

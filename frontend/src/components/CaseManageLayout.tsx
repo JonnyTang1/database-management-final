@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { NavLink, Outlet, useLocation } from "react-router-dom";
 
 import { getDashboard } from "../api/endpoints";
+import { CASE_COUNTS_EVENT } from "../lib/hooks";
 import type { Dashboard } from "../api/types";
 
 type AdminStats = NonNullable<Dashboard["admin"]>;
@@ -30,7 +31,7 @@ const CASE_NAV: CaseNavItem[] = [
   { to: "/manage/wishes", label: "種樹許願", desc: "審核、指派種植", count: (s) => s.pending_wishes },
 ];
 
-/** 重新整理待處理件數的間隔（毫秒）；換頁與視窗回到前景時也會立即更新。 */
+/** 重新整理待處理件數的間隔（毫秒）；換頁、視窗回到前景與審核頁的件數變動時也會立即更新。 */
 const REFRESH_MS = 30_000;
 
 /**
@@ -57,9 +58,12 @@ export default function CaseManageLayout() {
   useEffect(() => {
     const timer = window.setInterval(refresh, REFRESH_MS);
     window.addEventListener("focus", refresh);
+    // 審核頁的件數有變（審核、取消、分派等）時立即更新
+    window.addEventListener(CASE_COUNTS_EVENT, refresh);
     return () => {
       window.clearInterval(timer);
       window.removeEventListener("focus", refresh);
+      window.removeEventListener(CASE_COUNTS_EVENT, refresh);
     };
   }, [refresh]);
 

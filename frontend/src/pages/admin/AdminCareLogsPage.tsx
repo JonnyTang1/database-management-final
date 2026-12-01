@@ -21,13 +21,14 @@ import {
   Toolbar,
 } from "../../components/ui";
 import { formatDate, formatDateTime } from "../../lib/format";
-import { useAction, useAsync } from "../../lib/hooks";
+import { useAction, useAsync, useTabCounts } from "../../lib/hooks";
 
 const PAGE_SIZE = 10;
 /** 預設給分級距，審核時可自行調整。 */
 const POINT_PRESETS = [5, 10, 15, 20];
 
 type Filter = CareLogStatus | "";
+const FILTERS: readonly Filter[] = ["submitted", "approved", "rejected", ""];
 
 /** 審核維護日誌及管理積分（企畫書 1.1.4-5）。 */
 export default function AdminCareLogsPage() {
@@ -37,6 +38,8 @@ export default function AdminCareLogsPage() {
   const [violationOpen, setViolationOpen] = useState(false);
 
   const logs = useAsync(() => listCareLogs({ status: filter, page, page_size: PAGE_SIZE }), [filter, page]);
+  // 各標籤的件數，列表重新載入後一併更新
+  const counts = useTabCounts(FILTERS, (f) => listCareLogs({ status: f, page_size: 1 }), logs.data);
   const violations = useAsync(() => listViolations(), []);
 
   return (
@@ -60,10 +63,10 @@ export default function AdminCareLogsPage() {
               setPage(1);
             }}
             options={[
-              { value: "submitted", label: "待審核" },
-              { value: "approved", label: "已通過" },
-              { value: "rejected", label: "已駁回" },
-              { value: "", label: "全部" },
+              { value: "submitted", label: "待審核", count: counts.submitted },
+              { value: "approved", label: "已通過", count: counts.approved },
+              { value: "rejected", label: "已駁回", count: counts.rejected },
+              { value: "", label: "全部", count: counts[""] },
             ]}
           />
         </Toolbar>

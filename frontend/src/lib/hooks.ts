@@ -92,3 +92,40 @@ export function useDebounced<T>(value: T, delay = 300): T {
   }, [value, delay]);
   return debounced;
 }
+
+/** 案件數量可能改變時發出的事件；案件管理側欄收到後會重新整理待處理件數。 */
+export const CASE_COUNTS_EVENT = "cases:changed";
+
+/**
+ * 分頁標籤（Segmented）上的件數：對每個標籤各查一次 page_size=1，只取 count。
+ *
+ * `version` 變動時重新查詢 —— 傳入列表的資料（例如 `state.data`），
+ * 列表因審核、取消等操作重新載入後，標籤上的數字也會跟著更新。
+ */
+export function useTabCounts<T extends string>(
+  tabs: readonly T[],
+  fetchCount: (tab: T) => Promise<{ count: number }>,
+  version: unknown,
+  deps: unknown[] = [],
+): Partial<Record<T, number>> {
+  const [counts, setCounts] = useState<Partial<Record<T, number>>>({});
+  const last = useRef<string | null>(null);
+  useEffect(() => {
+    let cancelled = false;
+    Promise.all(tabs.map((tab) => fetchCount(tab).then((r) => [tab, r.count] as const)))
+      .then((pairs) => {
+        if (cancelled) return;
+        const next = Object.fromEntries(pairs) as Partial<Record<T, number>>;
+        const key = JSON.stringify(next);
+        // 件數有變（不含第一次載入）才通知側欄，避免切換標籤時重複查詢
+        if (last.current !== null && last.current !== key) window.dispatchEvent(new Event(CASE_COUNTS_EVENT));
+        last.current = key;
+        setCounts(next);
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [version, ...deps]); // eslint-disable-line react-hooks/exhaustive-deps
+  return counts;
+}

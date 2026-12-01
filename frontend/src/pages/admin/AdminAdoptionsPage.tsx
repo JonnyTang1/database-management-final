@@ -23,11 +23,12 @@ import {
   Toolbar,
 } from "../../components/ui";
 import { formatDate, formatDateTime, signed } from "../../lib/format";
-import { useAction, useAsync } from "../../lib/hooks";
+import { useAction, useAsync, useTabCounts } from "../../lib/hooks";
 
 const PAGE_SIZE = 10;
 
 type Filter = ApplicationStatus | "";
+const FILTERS: readonly Filter[] = ["submitted", "approved", "rejected", ""];
 
 /** 審核認養申請（企畫書 1.1.4-4）：依申請人的過去紀錄、評分與目前認養數量評估。 */
 export default function AdminAdoptionsPage() {
@@ -35,6 +36,8 @@ export default function AdminAdoptionsPage() {
   const [page, setPage] = useState(1);
   const [target, setTarget] = useState<AdoptionApplicationReviewItem | null>(null);
   const state = useAsync(() => listApplications({ status: filter, page, page_size: PAGE_SIZE }), [filter, page]);
+  // 各標籤的件數，列表重新載入後一併更新
+  const counts = useTabCounts(FILTERS, (f) => listApplications({ status: f, page_size: 1 }), state.data);
 
   return (
     <>
@@ -51,10 +54,10 @@ export default function AdminAdoptionsPage() {
             setPage(1);
           }}
           options={[
-            { value: "submitted", label: "待審核" },
-            { value: "approved", label: "已核准" },
-            { value: "rejected", label: "已駁回" },
-            { value: "", label: "全部" },
+            { value: "submitted", label: "待審核", count: counts.submitted },
+            { value: "approved", label: "已核准", count: counts.approved },
+            { value: "rejected", label: "已駁回", count: counts.rejected },
+            { value: "", label: "全部", count: counts[""] },
           ]}
         />
       </Toolbar>

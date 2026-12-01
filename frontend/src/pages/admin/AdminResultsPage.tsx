@@ -23,11 +23,12 @@ import {
   Toolbar,
 } from "../../components/ui";
 import { dueText, formatDate, formatDateTime } from "../../lib/format";
-import { useAction, useAsync } from "../../lib/hooks";
+import { useAction, useAsync, useTabCounts } from "../../lib/hooks";
 
 const PAGE_SIZE = 10;
 
 type Filter = MaintResultStatus | "";
+const FILTERS: readonly Filter[] = ["pending", "need_more", "approved", ""];
 
 /** 檢查案件處理結果（企畫書 1.1.4-2）。 */
 export default function AdminResultsPage() {
@@ -35,6 +36,8 @@ export default function AdminResultsPage() {
   const [page, setPage] = useState(1);
   const [target, setTarget] = useState<MaintResultReviewItem | null>(null);
   const state = useAsync(() => listMaintResults({ status: filter, page, page_size: PAGE_SIZE }), [filter, page]);
+  // 各標籤的件數，列表重新載入後一併更新
+  const counts = useTabCounts(FILTERS, (f) => listMaintResults({ status: f, page_size: 1 }), state.data);
 
   return (
     <>
@@ -51,10 +54,10 @@ export default function AdminResultsPage() {
             setPage(1);
           }}
           options={[
-            { value: "pending", label: "待檢查" },
-            { value: "need_more", label: "需補件" },
-            { value: "approved", label: "已通過" },
-            { value: "", label: "全部" },
+            { value: "pending", label: "待檢查", count: counts.pending },
+            { value: "need_more", label: "需補件", count: counts.need_more },
+            { value: "approved", label: "已通過", count: counts.approved },
+            { value: "", label: "全部", count: counts[""] },
           ]}
         />
       </Toolbar>
