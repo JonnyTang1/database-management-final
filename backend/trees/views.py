@@ -12,6 +12,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from core.api import IsAdminForWrites, StandardPagination, get_or_404, int_param, is_admin
+from core.behavior import log_event
 
 from . import selectors, services
 from .models import SpeciesTrait, Tree
@@ -95,6 +96,19 @@ def _bbox_param(request):
     return south, west, north, east
 
 
+SEARCH_FILTERS = ("search", "zipcode", "borough", "spc_common", "status", "health", "adoption_open", "adoptable")
+
+
+def search_filters(request):
+    """行為紀錄用：本次查詢使用的篩選條件。"""
+    out = {}
+    for name in SEARCH_FILTERS:
+        value = request.query_params.get(name, "").strip()
+        if value:
+            out[name] = value.lower() == "true" if name in ("adoption_open", "adoptable") else value
+    return out
+
+
 def filter_trees(request, queryset):
     """路樹列表與地圖共用的篩選條件（見 docs/frontend-api.md §4）。"""
     params = request.query_params
@@ -151,6 +165,10 @@ class TreeListCreateView(APIView):
 
         paginator = StandardPagination()
         page = paginator.paginate_queryset(queryset.order_by("tree_id"), request, view=self)
+        filters = search_filters(request)
+        if filters and request.query_params.get("page", "1") == "1":
+            log_event(request, "tree_search", filters=filters, result_count=paginator.page.paginator.count,
+                      zipcode=filters.get("zipcode"))
         return paginator.get_paginated_response(TreeSerializer(page, many=True).data)
 
     def post(self, request):
@@ -185,6 +203,10 @@ class TreeMapView(APIView):
         rows = list(queryset[: limit + 1])
         truncated = len(rows) > limit
         rows = rows[:limit]
+        bbox = _bbox_param(request)
+        log_event(request, "map_browse", bbox=[float(v) for v in bbox] if bbox else None,
+                  filters=search_filters(request), result_count=len(rows), truncated=truncated,
+                  zipcode=request.query_params.get("zipcode", "").strip() or None)
         return Response({"count": len(rows), "truncated": truncated, "results": TreeMapSerializer(rows, many=True).data})
 
 
@@ -210,6 +232,8 @@ class TreeDetailView(APIView):
         data["tickets"] = [ticket_data(t, viewer=request.user) for t in tickets]
         adoptions = adoptions_with_stats().filter(application__tree=tree).order_by("-adopted_at", "-application_id")
         data["adoptions"] = [adoption_data(a) for a in adoptions]
+        log_event(request, "tree_view", tree_id=tree.tree_id, zipcode=tree.zipcode_id,
+                  borough=tree.zipcode.borough, spc_common=tree.species_id)
         return Response(data)
 
     def patch(self, request, pk):

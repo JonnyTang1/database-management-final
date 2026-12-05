@@ -101,6 +101,10 @@ else:
         }
     }
 
+# MongoDB：使用者行為紀錄（core/behavior.py）。未設定 MONGO_URL 時不記錄。
+MONGO_URL = os.environ.get("MONGO_URL", "")
+MONGO_DB = os.environ.get("MONGO_DB", "trees")
+
 AUTH_PASSWORD_VALIDATORS = [
     {
         "NAME": "django.contrib.auth.password_validation.UserAttributeSimilarityValidator",
