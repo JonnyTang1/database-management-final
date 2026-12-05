@@ -18,6 +18,25 @@ services:
       timeout: 5s
       retries: 10
 
+  # 使用者行為紀錄（NoSQL）：搜尋、地圖瀏覽、檢視路樹（見 backend/core/behavior.py）
+  mongo:
+    image: mongo:8
+    restart: unless-stopped
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: ${MONGO_USER}
+      MONGO_INITDB_ROOT_PASSWORD: ${MONGO_PASSWORD}
+      TZ: ${TZ:-Asia/Taipei}
+    volumes:
+      - mongo_data:/data/db
+    # 資料分析師可從主機以 mongosh / Compass 連線；綁定位址由 MONGO_BIND_ADDRESS 控制
+    ports:
+      - "${MONGO_BIND_ADDRESS:-127.0.0.1}:${MONGO_EXPOSE_PORT:-27017}:27017"
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping')"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
   web:
     build: ./backend
     image: street-tree-backend
@@ -26,6 +45,7 @@ services:
     environment:
       POSTGRES_HOST: db
       POSTGRES_PORT: 5432
+      MONGO_URL: mongodb://${MONGO_USER}:${MONGO_PASSWORD}@mongo:27017/?authSource=admin
     volumes:
       - static_data:/app/staticfiles
       - media_data:/app/media
@@ -33,6 +53,8 @@ services:
       - "8000"
     depends_on:
       db:
+        condition: service_healthy
+      mongo:
         condition: service_healthy
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/health/', timeout=3)"]
@@ -63,5 +85,6 @@ services:
 
 volumes:
   postgres_data:
+  mongo_data:
   static_data:
   media_data:

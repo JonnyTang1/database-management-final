@@ -9,6 +9,8 @@
 - **資料層**：資料字典中的 18 個資料表（Django models + migrations + 資料後台）
 - **後端業務 API**：企畫書 1.1 節的全部功能，端點與格式依 [`docs/frontend-api.md`](docs/frontend-api.md)
 - **前端**：三種角色的功能頁面（見下方「前端」），預設直接連接後端
+- **NoSQL**：MongoDB 記錄使用者行為（搜尋、地圖瀏覽、檢視路樹），見 `backend/core/behavior.py`
+- **模擬資料**：`generate_data` 以 NYC 311 真實案件 + 時間軸模擬產生 15 張資料表與行為紀錄（見下方「產生完整模擬資料」）
 
 前端仍保留內建的 mock API（`VITE_USE_MOCK=1`），可在沒有後端時單獨展示。
 
@@ -16,13 +18,14 @@
 
 ```
                       ┌─ /             → React SPA
-Client ──► nginx :80 ─┼─ /api/ /admin/ → web (Django + DRF + Gunicorn) ──► db (PostgreSQL)
-                      └─ /static/      → Django collectstatic
+Client ──► nginx :80 ─┼─ /api/ /admin/ → web (Django + DRF + Gunicorn) ─┬─► db (PostgreSQL)：交易資料
+                      └─ /static/      → Django collectstatic             └─► mongo (MongoDB)：行為紀錄
 ```
 
 | 服務 | 說明 |
 |---|---|
 | `db` | `postgres:17-alpine`，綁定位址由 `POSTGRES_BIND_ADDRESS` 控制（預設範例 `0.0.0.0` 對外開放，見下方「遠端連線資料庫」） |
+| `mongo` | `mongo:8`，存放使用者行為紀錄（集合 `user_events`），帳號密碼為 `.env` 的 `MONGO_USER` / `MONGO_PASSWORD` |
 | `web` | Django API + 管理後台；啟動時自動 migrate / collectstatic / 建立管理員 |
 | `nginx` | 建置 React SPA 並反向代理 Django |
 
@@ -34,7 +37,7 @@ Client ──► nginx :80 ─┼─ /api/ /admin/ → web (Django + DRF + Gunic
 cp .env.example .env
 ```
 
-至少修改 `POSTGRES_PASSWORD`、`DJANGO_SECRET_KEY`，並填入 `DJANGO_SUPERUSER_EMAIL`、`DJANGO_SUPERUSER_NAME`、`DJANGO_SUPERUSER_PASSWORD` 以自動建立管理員帳號（以 email 登入）。
+至少修改 `POSTGRES_PASSWORD`、`MONGO_PASSWORD`（只用英數字）、`DJANGO_SECRET_KEY`，並填入 `DJANGO_SUPERUSER_EMAIL`、`DJANGO_SUPERUSER_NAME`、`DJANGO_SUPERUSER_PASSWORD` 以自動建立管理員帳號（以 email 登入）。
 
 ```bash
 python -c "import secrets; print(secrets.token_urlsafe(50))"
@@ -58,7 +61,26 @@ docker compose -f docker-compose.yml -f docker-compose.dev.yml up --build
 
 前端：<http://localhost:5173>（Vite 會把 `/api`、`/admin`、`/static`、`/media` 代理到 Django）。
 
+### 產生完整模擬資料（報告與效能測試用）
+
+前提：`zipcode`、`species_trait`、`trees` 已匯入真實資料。以下指令產生其餘 15 張資料表與 MongoDB 行為紀錄，
+回報案件與種樹許願使用 NYC 311 的真實案件（產生原則見 [`docs/data_generation.md`](docs/data_generation.md)）：
+
+```bash
+docker compose exec web python manage.py fetch_311                                              # 下載 311 路樹案件（2024-01-01 至今）
+docker compose exec web python manage.py generate_data --flush --nyc311 data/nyc311_trees.csv   # 產生資料
+docker compose exec -T db psql -U trees -d trees < docs/sql/check_generated_data.sql            # 一致性檢查，應全為 0
+```
+
+- `--flush` 會清除 15 張表的所有資料（含使用者）與 MongoDB 的 `user_events`，**不會**動到匯入的路樹、郵遞區號、樹種。
+- 不加 `--nyc311` 則回報與許願也全部模擬；`--scale 0.2` 可產生較少的資料，`--seed` 固定亂數種子。
+- 帳號：`admin@example.com`（管理員）、`maintain@example.com`（維護人員）、`user@example.com`（一般使用者），
+  所有帳號密碼皆為 `demo1234`。
+
 ### 載入示範資料
+
+> ⚠️ `seed_demo --flush` 會刪除**包含路樹、郵遞區號、樹種在內**的所有資料，改成 25 棵示範路樹；
+> 已匯入真實路樹後請改用上面的 `generate_data`。
 
 與前端 mock 模式相同的一組資料（8 位使用者、25 棵路樹，涵蓋全部 18 個資料表），
 時間會平移到今天，讓「逾期」、「3 天前提交」等相對關係維持不變：
@@ -99,6 +121,12 @@ psql "postgresql://<POSTGRES_USER>:<POSTGRES_PASSWORD>@<伺服器 IP>:5432/<POST
 ```
 
 DBeaver / pgAdmin / DataGrip 填入相同的主機、port、資料庫、帳號、密碼即可。
+
+MongoDB（行為紀錄）預設只綁定本機（`MONGO_BIND_ADDRESS=127.0.0.1`）：
+
+```bash
+mongosh "mongodb://<MONGO_USER>:<MONGO_PASSWORD>@localhost:27017/trees?authSource=admin"
+```
 
 安全注意事項：
 
