@@ -122,6 +122,19 @@ psql "postgresql://<POSTGRES_USER>:<POSTGRES_PASSWORD>@<伺服器 IP>:5432/<POST
 
 DBeaver / pgAdmin / DataGrip 填入相同的主機、port、資料庫、帳號、密碼即可。
 
+### MongoDB 帳號密碼
+
+`MONGO_USER` / `MONGO_PASSWORD` **只在 mongo 資料卷第一次建立時**用來建立帳號；之後修改 `.env` 不會改變既有帳號，
+連線會出現 `Authentication failed`。行為紀錄可隨時用 `generate_data` 重新產生，因此最簡單的作法是刪除資料卷重建：
+
+```bash
+docker compose stop mongo web && docker compose rm -f mongo
+docker volume rm street-tree-maintenance_mongo_data   # 名稱為 <COMPOSE_PROJECT_NAME>_mongo_data
+docker compose up -d                                   # 依目前的 .env 建立帳號，web 也會帶入新的 MONGO_URL
+```
+
+密碼請只用英數字（會直接放進連線字串）。
+
 MongoDB（行為紀錄）預設只綁定本機（`MONGO_BIND_ADDRESS=127.0.0.1`）：
 
 ```bash

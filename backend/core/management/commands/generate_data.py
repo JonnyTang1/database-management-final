@@ -148,6 +148,8 @@ class Command(BaseCommand):
             mongo = behavior.get_collection(timeout_ms=5000)
             if mongo is None:
                 self.stdout.write(self.style.WARNING("未設定 MONGO_URL，略過行為紀錄。"))
+            else:
+                self._check_mongo(mongo)
 
         tz = timezone.get_current_timezone()
         start_date = date.fromisoformat(opts["start"])
@@ -192,6 +194,24 @@ class Command(BaseCommand):
             f"user@example.com，所有帳號密碼皆為 {PASSWORD}"))
 
     # ------------------------------------------------------------
+
+    def _check_mongo(self, mongo):
+        """在寫入 PostgreSQL 之前先確認 MongoDB 可連線、帳號密碼正確，避免跑到一半才失敗。"""
+        from pymongo.errors import OperationFailure, PyMongoError
+
+        try:
+            mongo.find_one({}, {"_id": 1})
+        except OperationFailure as exc:
+            if exc.code == 18:
+                raise CommandError(
+                    "MongoDB 帳號密碼錯誤（Authentication failed）。\n"
+                    "MONGO_USER / MONGO_PASSWORD 只在 mongo 資料卷第一次建立時套用；之後修改 .env 不會改變既有帳號。\n"
+                    "行為紀錄可以重新產生，最簡單的作法是刪除 mongo 資料卷後重建（見 README「MongoDB 帳號密碼」），"
+                    "或加上 --skip-behavior 只產生關聯式資料庫的資料。"
+                ) from exc
+            raise CommandError(f"MongoDB 錯誤：{exc}") from exc
+        except PyMongoError as exc:
+            raise CommandError(f"無法連線 MongoDB：{exc}（可加上 --skip-behavior 略過行為紀錄）") from exc
 
     def _load_reference(self):
         trees = TreeData()
