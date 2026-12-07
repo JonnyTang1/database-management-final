@@ -45,7 +45,7 @@
 \endfoot
 \endlastfoot
 \texttt{user\_id} & \texttt{INT} & PK, FK & N & 維護人員編號，參照 USERS\allowbreak(user\_\allowbreak id) \\
-\texttt{employment\_type} & \texttt{VARCHAR(12)} &  & N & 聘用類型：staff（正式）／contracted（額外聘請） \\
+\texttt{employment\_type} & \texttt{VARCHAR(12)} &  & N & 人員類型：staff（志工）／contracted（外聘人員） \\
 \texttt{area\_source} & \texttt{VARCHAR(5)} &  & N & 服務範圍來源：self（自行設定）／admin（管理員指定），預設 self；為 admin 時鎖定自行修改 \\
 \texttt{area\_set\_by} & \texttt{INT} & FK & Y & 指定範圍的管理員，參照 USERS\allowbreak(user\_\allowbreak id)；area\_\allowbreak source = self 時須為 NULL \\
 \texttt{area\_set\_at} & \texttt{DATETIME} &  & Y & 服務範圍最後設定時間 \\
