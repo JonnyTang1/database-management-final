@@ -84,90 +84,38 @@ services:
         condition: service_healthy
 
   # ---------- 備份 / 還原（平常不啟動，profile = tools） ----------
-  #   docker compose run --rm backup    產生 backup/trees.dump 與 backup/mongo.archive.gz
-  #   docker compose run --rm restore   以上述兩個檔案還原資料庫（會覆蓋現有資料）
-  # 先處理 MongoDB（mongo-backup / mongo-restore），完成後才處理 PostgreSQL；
-  # MongoDB 步驟失敗時可用 docker compose logs mongo-backup（或 mongo-restore）查看原因。
-  # 使用與 db、mongo 相同的映像檔，工具版本一致，也不需要另外建置。
-  mongo-backup:
-    image: mongo:8
-    profiles: ["tools"]
-    env_file: .env
-    volumes:
-      - ./backup:/backup
-    depends_on:
-      mongo:
-        condition: service_healthy
-    entrypoint: ["sh", "-c"]
-    command:
-      - >-
-        mongodump --quiet --uri="mongodb://$${MONGO_USER}:$${MONGO_PASSWORD}@mongo:27017/?authSource=admin"
-        --db="$${MONGO_DB:-trees}" --gzip --archive=/backup/mongo.archive.gz.tmp &&
-        mv /backup/mongo.archive.gz.tmp /backup/mongo.archive.gz &&
-        chmod 644 /backup/mongo.archive.gz
-
+  #   docker compose run --rm backup    產生 backup/trees.dump、mongo.archive.gz、media.tar.gz（上傳的圖片）
+  #   docker compose run --rm restore   以上述檔案還原資料庫與圖片（會覆蓋現有資料）
+  # 程式在 dbtools/：postgres:17 映像檔加上取自 mongo:8 的 mongodump / mongorestore。
   backup:
-    image: postgres:17-alpine
+    build: ./dbtools
+    image: street-tree-dbtools
     profiles: ["tools"]
+    command: backup
     env_file: .env
-    environment:
-      PGHOST: db
-      PGPORT: 5432
     volumes:
       - ./backup:/backup
+      - media_data:/media:ro
     depends_on:
       db:
         condition: service_healthy
-      mongo-backup:
-        condition: service_completed_successfully
-    entrypoint: ["sh", "-c"]
-    command:
-      - >-
-        echo "MongoDB 已備份，正在備份 PostgreSQL…" &&
-        PGPASSWORD="$${POSTGRES_PASSWORD}" pg_dump -U "$${POSTGRES_USER}" -d "$${POSTGRES_DB}" -Fc -f /backup/trees.dump.tmp &&
-        mv /backup/trees.dump.tmp /backup/trees.dump &&
-        chmod 644 /backup/trees.dump &&
-        ls -lh /backup/trees.dump /backup/mongo.archive.gz &&
-        echo "備份完成。"
-
-  mongo-restore:
-    image: mongo:8
-    profiles: ["tools"]
-    env_file: .env
-    volumes:
-      - ./backup:/backup:ro
-    depends_on:
       mongo:
         condition: service_healthy
-    entrypoint: ["sh", "-c"]
-    command:
-      - >-
-        test -f /backup/trees.dump || { echo "找不到 backup/trees.dump" >&2; exit 1; } &&
-        test -f /backup/mongo.archive.gz || { echo "找不到 backup/mongo.archive.gz" >&2; exit 1; } &&
-        mongorestore --quiet --uri="mongodb://$${MONGO_USER}:$${MONGO_PASSWORD}@mongo:27017/?authSource=admin"
-        --drop --gzip --archive=/backup/mongo.archive.gz
 
   restore:
-    image: postgres:17-alpine
+    build: ./dbtools
+    image: street-tree-dbtools
     profiles: ["tools"]
+    command: restore
     env_file: .env
-    environment:
-      PGHOST: db
-      PGPORT: 5432
     volumes:
       - ./backup:/backup:ro
+      - media_data:/media
     depends_on:
       db:
         condition: service_healthy
-      mongo-restore:
-        condition: service_completed_successfully
-    entrypoint: ["sh", "-c"]
-    command:
-      - >-
-        echo "MongoDB 已還原，正在還原 PostgreSQL（資料量大時需數分鐘）…" &&
-        PGPASSWORD="$${POSTGRES_PASSWORD}" pg_restore -U "$${POSTGRES_USER}" -d "$${POSTGRES_DB}"
-        --clean --if-exists --no-owner --no-privileges /backup/trees.dump &&
-        echo "還原完成。"
+      mongo:
+        condition: service_healthy
 
 volumes:
   postgres_data:

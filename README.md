@@ -79,13 +79,13 @@ docker compose ps
 
 #### 方式 A：還原資料庫備份檔（推薦，完整資料）
 
-備份檔放在 `backup/` 資料夾（`trees.dump` 為 PostgreSQL，`mongo.archive.gz` 為 MongoDB）。在專案資料夾執行：
+備份檔放在 `backup/` 資料夾（`trees.dump` 為 PostgreSQL、`mongo.archive.gz` 為 MongoDB、`media.tar.gz` 為上傳的圖片）。在專案資料夾執行：
 
 ```bash
 docker compose run --rm restore
 ```
 
-最後出現「還原完成。」即完成（資料量較大，需等待數分鐘）。
+第一次執行會先建置還原工具，之後依序還原三個檔案，最後出現「還原完成。」即完成（資料量較大，需等待數分鐘）。
 
 #### 方式 B：載入小型示範資料（約 10 秒）
 
@@ -184,13 +184,9 @@ Docker Desktop 尚未啟動。請先開啟 Docker Desktop，等待 Engine runnin
 
 請確認已完成「步驟 4：匯入資料」，並依所選的匯入方式使用對應的示範帳號。
 
-**Q4. 還原時出現 `service "mongo-restore" didn't complete successfully`**
+**Q4. 還原時出現「找不到備份檔」**
 
-通常是 `backup/` 中缺少備份檔。可用以下指令查看原因：
-
-```bash
-docker compose logs mongo-restore
-```
+請確認專案資料夾中有 `backup/trees.dump` 與 `backup/mongo.archive.gz`，並且是在專案資料夾（有 `docker-compose.yml` 的地方）執行指令。
 
 **Q5. 網頁打不開或顯示 502**
 
@@ -204,12 +200,12 @@ docker compose logs web
 
 ## 更新備份檔（組員使用）
 
-在已匯入完整資料的環境中執行，會產生（或覆寫）`backup/trees.dump` 與 `backup/mongo.archive.gz`：
+在已匯入完整資料的環境中執行，會產生（或覆寫）`backup/` 中的 `trees.dump`、`mongo.archive.gz`、`media.tar.gz`：
 
 ```bash
 docker compose run --rm backup
 ```
 
-最後會列出兩個檔案的大小並顯示「備份完成。」。之後把 `backup/` 資料夾 commit 並 push 即可。
+最後會列出三個檔案的大小並顯示「備份完成。」。之後把 `backup/` 資料夾 commit 並 push 即可。
 
 GitHub 單一檔案上限為 100 MB，超過時請改用 Git LFS 或分割檔案。
