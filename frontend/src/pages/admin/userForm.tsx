@@ -28,7 +28,7 @@ export function randomPassword(length = 12): string {
   return Array.from(bytes, (b) => chars[b % chars.length]).join("");
 }
 
-/** 建立與編輯共用的欄位：姓名、email、角色、聘用類型、帳號狀態。 */
+/** 建立與編輯共用的欄位：姓名、email、角色、人員類型、帳號狀態。 */
 export function UserFields({
   value,
   onChange,
@@ -93,7 +93,7 @@ export function UserFields({
       </FieldBox>
 
       {value.role === "worker" && (
-        <FieldBox label="聘用類型" required error={errors.employment_type}>
+        <FieldBox label="人員類型" required error={errors.employment_type}>
           <select
             value={value.employment_type ?? ""}
             onChange={(e) => set("employment_type", (e.target.value || null) as EmploymentType | null)}

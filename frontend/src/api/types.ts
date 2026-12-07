@@ -204,7 +204,7 @@ export interface User {
   is_staff: boolean;
 }
 
-/** 管理員檢視的使用者（GET /api/accounts/users/）；維護人員附聘用類型。 */
+/** 管理員檢視的使用者（GET /api/accounts/users/）；維護人員附人員類型。 */
 export interface ManagedUser {
   user_id: number;
   name: string;

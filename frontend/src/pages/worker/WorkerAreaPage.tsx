@@ -90,7 +90,7 @@ export default function WorkerAreaPage() {
               <DetailList
                 items={[
                   { label: "姓名", value: worker.name },
-                  { label: "聘用類型", value: EMPLOYMENT_TYPE_LABEL[worker.employment_type] },
+                  { label: "人員類型", value: EMPLOYMENT_TYPE_LABEL[worker.employment_type] },
                   { label: "範圍來源", value: AREA_SOURCE_LABEL[worker.area_source] },
                   { label: "指定者", value: worker.area_set_by_name ?? "—" },
                   { label: "最後設定時間", value: formatDateTime(worker.area_set_at) },

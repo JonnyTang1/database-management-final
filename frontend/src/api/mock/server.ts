@@ -629,7 +629,7 @@ route("POST", "/accounts/users/", ({ body }) => {
   const role = str(body, "role") as Role;
   if (!["general", "worker", "admin"].includes(role)) throw fieldError("role", "請選擇角色。");
   const employment = (body.employment_type ?? null) as EmploymentType | null;
-  if (role === "worker" && !employment) throw fieldError("employment_type", "維護人員須選擇聘用類型。");
+  if (role === "worker" && !employment) throw fieldError("employment_type", "維護人員須選擇人員類型。");
   const password = str(body, "password");
   if (!password) throw fieldError("password", "請設定初始密碼。");
   checkMockPassword("password", password);
@@ -675,7 +675,7 @@ route("PATCH", "/accounts/users/:id/", ({ params, body }) => {
   const worker = db.workers.find((w) => w.user_id === row.user_id);
   if (worker && role !== "worker") throw bad("此使用者已有維護人員資料（服務範圍、分派紀錄），無法改為其他角色。");
   const employment = (body.employment_type ?? null) as EmploymentType | null;
-  if (role === "worker" && !worker && !employment) throw fieldError("employment_type", "維護人員須選擇聘用類型。");
+  if (role === "worker" && !worker && !employment) throw fieldError("employment_type", "維護人員須選擇人員類型。");
   if ("name" in body) {
     const name = str(body, "name").trim();
     if (!name) throw fieldError("name", "請輸入姓名。");
