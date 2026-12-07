@@ -412,7 +412,7 @@ function AssignModal({ ticket, onClose, onDone }: { ticket: Ticket; onClose: () 
                       <span>
                         <strong>{worker.name}</strong>
                         <span className="muted small" style={{ display: "block" }}>
-                          {worker.employment_type === "staff" ? "正式" : "額外聘請"} · 手上 {worker.open_assignments} 件
+                          {worker.employment_type === "staff" ? "志工" : "外聘人員"} · 手上 {worker.open_assignments} 件
                         </span>
                       </span>
                     </label>

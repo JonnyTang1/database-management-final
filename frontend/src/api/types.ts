@@ -44,8 +44,8 @@ export const ACCOUNT_STATUS_LABEL: Record<AccountStatus, string> = {
 };
 
 export const EMPLOYMENT_TYPE_LABEL: Record<EmploymentType, string> = {
-  staff: "正式",
-  contracted: "額外聘請",
+  staff: "志工",
+  contracted: "外聘人員",
 };
 
 export const AREA_SOURCE_LABEL: Record<AreaSource, string> = {
