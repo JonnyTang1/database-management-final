@@ -1,0 +1,2 @@
+# 容器內執行的腳本必須是 LF 換行，避免 Windows 上 clone 後容器無法啟動
+*.sh text eol=lf

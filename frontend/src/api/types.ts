@@ -44,8 +44,8 @@ export const ACCOUNT_STATUS_LABEL: Record<AccountStatus, string> = {
 };
 
 export const EMPLOYMENT_TYPE_LABEL: Record<EmploymentType, string> = {
-  staff: "正式",
-  contracted: "額外聘請",
+  staff: "志工",
+  contracted: "外聘人員",
 };
 
 export const AREA_SOURCE_LABEL: Record<AreaSource, string> = {
@@ -204,7 +204,7 @@ export interface User {
   is_staff: boolean;
 }
 
-/** 管理員檢視的使用者（GET /api/accounts/users/）；維護人員附聘用類型。 */
+/** 管理員檢視的使用者（GET /api/accounts/users/）；維護人員附人員類型。 */
 export interface ManagedUser {
   user_id: number;
   name: string;

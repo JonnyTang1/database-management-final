@@ -47,7 +47,7 @@ export default function AdminWorkersPage() {
                 <thead>
                   <tr>
                     <th>姓名</th>
-                    <th>聘用類型</th>
+                    <th>人員類型</th>
                     <th className="wrap">服務範圍</th>
                     <th>範圍來源</th>
                     <th>最後設定</th>
