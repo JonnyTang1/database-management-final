@@ -79,25 +79,13 @@ docker compose ps
 
 #### 方式 A：還原資料庫備份檔（推薦，完整資料）
 
-備份檔放在 `backup/` 資料夾（`trees.dump` 為 PostgreSQL，`mongo.archive.gz` 為 MongoDB）。在專案資料夾依序執行以下四行指令（Windows / macOS / Linux 皆相同）：
+備份檔放在 `backup/` 資料夾（`trees.dump` 為 PostgreSQL，`mongo.archive.gz` 為 MongoDB）。在專案資料夾執行：
 
 ```bash
-docker compose cp backup/trees.dump db:/tmp/trees.dump
+docker compose run --rm restore
 ```
 
-```bash
-docker compose exec db sh -c 'pg_restore -U "$POSTGRES_USER" -d "$POSTGRES_DB" --clean --if-exists --no-owner /tmp/trees.dump'
-```
-
-```bash
-docker compose cp backup/mongo.archive.gz mongo:/tmp/mongo.archive.gz
-```
-
-```bash
-docker compose exec mongo sh -c 'mongorestore -u "$MONGO_INITDB_ROOT_USERNAME" -p "$MONGO_INITDB_ROOT_PASSWORD" --authenticationDatabase admin --drop --gzip --archive=/tmp/mongo.archive.gz'
-```
-
-指令執行完沒有出現 `error` 即完成（資料量較大，需等待數分鐘）。
+最後出現「還原完成。」即完成（資料量較大，需等待數分鐘）。
 
 #### 方式 B：載入小型示範資料（約 10 秒）
 
@@ -196,7 +184,15 @@ Docker Desktop 尚未啟動。請先開啟 Docker Desktop，等待 Engine runnin
 
 請確認已完成「步驟 4：匯入資料」，並依所選的匯入方式使用對應的示範帳號。
 
-**Q4. 網頁打不開或顯示 502**
+**Q4. 還原時出現 `service "mongo-restore" didn't complete successfully`**
+
+通常是 `backup/` 中缺少備份檔。可用以下指令查看原因：
+
+```bash
+docker compose logs mongo-restore
+```
+
+**Q5. 網頁打不開或顯示 502**
 
 `web` 服務剛啟動時需要約半分鐘初始化資料庫，請稍候重新整理。若仍無法開啟，可用以下指令查看錯誤訊息：
 
@@ -208,22 +204,12 @@ docker compose logs web
 
 ## 更新備份檔（組員使用）
 
-在已匯入完整資料的環境中執行，會覆寫 `backup/` 中的備份檔：
+在已匯入完整資料的環境中執行，會產生（或覆寫）`backup/trees.dump` 與 `backup/mongo.archive.gz`：
 
 ```bash
-docker compose exec db sh -c 'pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB" -Fc -f /tmp/trees.dump'
+docker compose run --rm backup
 ```
 
-```bash
-docker compose cp db:/tmp/trees.dump backup/trees.dump
-```
-
-```bash
-docker compose exec mongo sh -c 'mongodump -u "$MONGO_INITDB_ROOT_USERNAME" -p "$MONGO_INITDB_ROOT_PASSWORD" --authenticationDatabase admin --db trees --gzip --archive=/tmp/mongo.archive.gz'
-```
-
-```bash
-docker compose cp mongo:/tmp/mongo.archive.gz backup/mongo.archive.gz
-```
+最後會列出兩個檔案的大小並顯示「備份完成。」。之後把 `backup/` 資料夾 commit 並 push 即可。
 
 GitHub 單一檔案上限為 100 MB，超過時請改用 Git LFS 或分割檔案。
