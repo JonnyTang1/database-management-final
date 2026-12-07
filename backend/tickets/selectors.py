@@ -1,6 +1,8 @@
 """案件 / 分派 / 維護結果的查詢（唯讀）與衍生狀態。"""
 
+from django.db import connection
 from django.db.models import Prefetch
+from django.utils import timezone
 
 from accounts.models import User
 
@@ -76,16 +78,47 @@ def is_finished_assignment(assignment):
     return result is not None and result.status == MaintResult.Status.APPROVED
 
 
+OPEN_ASSIGNMENT_SQL = """
+SELECT la.assignee_id,
+       count(*) AS open_count,
+       count(*) FILTER (WHERE la.due_date < %(today)s) AS overdue_count
+FROM issue_ticket it
+CROSS JOIN LATERAL (SELECT a.assignment_id, a.assignee_id, a.due_date FROM assignment a
+                    WHERE a.ticket_id = it.ticket_id
+                    ORDER BY a.assignment_id DESC LIMIT 1) la
+WHERE it.status = %(accepted)s AND it.resolved_at IS NULL
+  AND coalesce((SELECT m.status FROM maint_result m WHERE m.assignment_id = la.assignment_id
+                ORDER BY m.result_id DESC LIMIT 1), %(need_more)s) = %(need_more)s
+  {assignee_filter}
+GROUP BY la.assignee_id
+"""
+
+
+def open_assignment_stats(today, user_ids=None):
+    """各處理人員待處理的分派數與其中已逾期的數量：{user_id: (open_count, overdue_count)}。
+
+    與 is_open_assignment 的定義相同（案件已受理未結案、為該案件最新的分派、
+    最新結果不存在或需補件），但整個計數在資料庫中完成，不必把分派與其關聯資料載入 Python。
+    user_ids 為 None 時統計所有人員。
+    """
+    params = {
+        "today": today,
+        "accepted": IssueTicket.Status.ACCEPTED,
+        "need_more": MaintResult.Status.NEED_MORE,
+    }
+    assignee_filter = ""
+    if user_ids is not None:
+        params["user_ids"] = list(user_ids)
+        assignee_filter = "AND la.assignee_id = ANY(%(user_ids)s)"
+    with connection.cursor() as cursor:
+        cursor.execute(OPEN_ASSIGNMENT_SQL.format(assignee_filter=assignee_filter), params)
+        return {uid: (n_open, n_overdue) for uid, n_open, n_overdue in cursor.fetchall()}
+
+
 def open_assignment_counts(user_ids):
     """各人員目前手上待處理的分派數，供管理員分派時參考負載。"""
-    counts = {uid: 0 for uid in user_ids}
-    queryset = assignments_queryset().filter(
-        assignee_id__in=list(user_ids), ticket__status=IssueTicket.Status.ACCEPTED, ticket__resolved_at__isnull=True
-    )
-    for assignment in queryset:
-        if is_open_assignment(assignment):
-            counts[assignment.assignee_id] += 1
-    return counts
+    stats = open_assignment_stats(timezone.localdate(), user_ids)
+    return {uid: stats.get(uid, (0, 0))[0] for uid in user_ids}
 
 
 def current_adopter(tree_id):
