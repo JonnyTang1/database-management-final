@@ -1,6 +1,6 @@
 """GET /api/dashboard/：首頁統計，依角色決定哪些區塊有值（見 docs/frontend-api.md §2）。"""
 
-from django.db.models import Exists, OuterRef, Q, Sum
+from django.db.models import Exists, OuterRef, Q, Subquery, Sum
 from django.utils import timezone
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
@@ -9,14 +9,15 @@ from rest_framework.views import APIView
 from accounts.models import User, Worker, WorkerArea
 from adoptions.models import Adoption, AdoptionApplication, CareLog, Violation
 from tickets.models import Assignment, IssueTicket, MaintResult
-from tickets.selectors import assignments_queryset, is_open_assignment
+from tickets.selectors import open_assignment_stats
 from trees.models import Tree
 from wishes.models import WishRequest
 
 
-def _open_assignments(queryset):
-    queryset = queryset.filter(ticket__status=IssueTicket.Status.ACCEPTED, ticket__resolved_at__isnull=True)
-    return [a for a in assignments_queryset().filter(pk__in=queryset.values("pk")) if is_open_assignment(a)]
+def _latest_result_status():
+    return Subquery(
+        MaintResult.objects.filter(assignment=OuterRef("pk")).order_by("-result_id").values("status")[:1]
+    )
 
 
 def general_stats(user):
@@ -36,7 +37,7 @@ def general_stats(user):
         "my_pending_logs": CareLog.objects.filter(
             adoption__application__user=user, status=CareLog.Status.SUBMITTED
         ).count(),
-        "my_tasks": len(_open_assignments(Assignment.objects.filter(assignee=user))),
+        "my_tasks": open_assignment_stats(timezone.localdate(), [user.pk]).get(user.pk, (0, 0))[0],
         "my_wishes": WishRequest.objects.filter(requester=user).count(),
         "net_points": earned - deducted,
     }
@@ -44,17 +45,17 @@ def general_stats(user):
 
 def worker_stats(user):
     today = timezone.localdate()
-    mine = Assignment.objects.filter(assignee=user)
-    open_tasks = _open_assignments(mine)
-    need_more = 0
-    for assignment in assignments_queryset().filter(pk__in=mine.values("pk")):
-        results = sorted(assignment.results.all(), key=lambda r: r.result_id)
-        if results and results[-1].status == MaintResult.Status.NEED_MORE:
-            need_more += 1
+    open_tasks, overdue_tasks = open_assignment_stats(today, [user.pk]).get(user.pk, (0, 0))
+    need_more = (
+        Assignment.objects.filter(assignee=user)
+        .annotate(latest_status=_latest_result_status())
+        .filter(latest_status=MaintResult.Status.NEED_MORE)
+        .count()
+    )
     worker = Worker.objects.filter(pk=user.pk).first()
     return {
-        "open_tasks": len(open_tasks),
-        "overdue_tasks": sum(1 for a in open_tasks if a.due_date < today),
+        "open_tasks": open_tasks,
+        "overdue_tasks": overdue_tasks,
         "need_more_results": need_more,
         "planting_tasks": WishRequest.objects.filter(worker=user, status=WishRequest.Status.APPROVED).count(),
         "area_count": WorkerArea.objects.filter(user_id=user.pk).count(),
@@ -65,7 +66,6 @@ def worker_stats(user):
 def admin_stats():
     today = timezone.localdate()
     has_assignment = Exists(Assignment.objects.filter(ticket=OuterRef("pk")))
-    open_assignments = _open_assignments(Assignment.objects.all())
     return {
         "pending_tickets": IssueTicket.objects.filter(status=IssueTicket.Status.SUBMITTED).count(),
         "unassigned_tickets": IssueTicket.objects.filter(
@@ -79,7 +79,7 @@ def admin_stats():
         ).count(),
         "pending_logs": CareLog.objects.filter(status=CareLog.Status.SUBMITTED).count(),
         "pending_wishes": WishRequest.objects.filter(status=WishRequest.Status.SUBMITTED).count(),
-        "overdue_assignments": sum(1 for a in open_assignments if a.due_date < today),
+        "overdue_assignments": sum(overdue for _, overdue in open_assignment_stats(today).values()),
         "active_adoptions": Adoption.objects.filter(released_at__isnull=True).count(),
         "active_trees": Tree.objects.filter(is_active=True).count(),
     }

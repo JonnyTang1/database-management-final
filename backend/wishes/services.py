@@ -10,7 +10,8 @@
 """
 
 from django.db import transaction
-from django.db.models import CharField, DecimalField, ExpressionWrapper, F, OuterRef, Subquery
+from django.db.models import CharField, F, FloatField, Func, OuterRef, Subquery
+from django.db.models.functions import Cast
 from django.utils import timezone
 from rest_framework.exceptions import PermissionDenied
 
@@ -23,11 +24,22 @@ from .models import WishRequest
 
 # ---------------------------------------------------------------- 查詢
 
+def _point(lng, lat):
+    """PostgreSQL 的 point(x, y)；x 為經度、y 為緯度。"""
+    return Func(Cast(lng, FloatField()), Cast(lat, FloatField()), function="point", output_field=FloatField())
+
+
 def nearest_zipcode_subquery(lat_ref="lat", lng_ref="lng"):
-    dlat = F("latitude") - OuterRef(lat_ref)
-    dlng = F("longitude") - OuterRef(lng_ref)
-    distance = ExpressionWrapper(dlat * dlat + dlng * dlng, output_field=DecimalField(max_digits=20, decimal_places=12))
-    nearest = Tree.objects.filter(is_active=True).annotate(distance=distance).order_by("distance", "tree_id")
+    """距離 (lat_ref, lng_ref) 最近的使用中路樹的郵遞區號。
+
+    以 point <-> point（平面距離，單位為度）排序，可使用 trees_point_gist 索引做最近鄰搜尋，
+    讀到最近的一棵即停止；若改用經緯度差的運算式排序，每次都要掃描整張 TREES。
+    """
+    distance = Func(
+        _point(F("longitude"), F("latitude")), _point(OuterRef(lng_ref), OuterRef(lat_ref)),
+        template="(%(expressions)s)", arg_joiner=" <-> ", output_field=FloatField(),
+    )
+    nearest = Tree.objects.filter(is_active=True).annotate(distance=distance).order_by("distance")
     return Subquery(nearest.values("zipcode_id")[:1], output_field=CharField())
 
 
