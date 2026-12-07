@@ -27,6 +27,8 @@ case "$1" in
     mv "$MEDIA_FILE.tmp" "$MEDIA_FILE"
 
     chmod 644 "$PG_FILE" "$MONGO_FILE" "$MEDIA_FILE"
+    # 容器以 root 執行；把檔案擁有者改成主機上 backup 資料夾的擁有者，之後才能用一般帳號覆寫、刪除或 git pull
+    chown "$(stat -c %u:%g "$DIR")" "$PG_FILE" "$MONGO_FILE" "$MEDIA_FILE"
     ls -lh "$PG_FILE" "$MONGO_FILE" "$MEDIA_FILE"
     echo "備份完成。"
     ;;
