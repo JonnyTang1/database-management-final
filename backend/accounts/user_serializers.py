@@ -138,7 +138,7 @@ class ManagedUserSerializer(StrictInputSerializer):
         if role == User.Role.WORKER:
             has_profile = instance is not None and Worker.objects.filter(pk=instance.pk).exists()
             if not attrs.get("employment_type") and not has_profile:
-                raise serializers.ValidationError({"employment_type": ["維護人員須選擇聘用類型。"]})
+                raise serializers.ValidationError({"employment_type": ["維護人員須選擇人員類型。"]})
         elif attrs.get("employment_type"):
-            raise serializers.ValidationError({"employment_type": ["只有維護人員需要聘用類型。"]})
+            raise serializers.ValidationError({"employment_type": ["只有維護人員需要人員類型。"]})
         return attrs
